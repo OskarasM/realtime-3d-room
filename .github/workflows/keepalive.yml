@@ -6,6 +6,10 @@ name: keepalive
 # publishable key are already public in the deployed bundle, so nothing here is
 # a secret. If this job fails, the project is probably already paused: unpause
 # it from the Supabase dashboard.
+#
+# GitHub also switches off scheduled workflows in a public repository after 60
+# days without activity, and this job stops with it. Check the Actions tab if
+# the repository has been quiet for two months.
 
 on:
   schedule:
