@@ -2,36 +2,27 @@
 
 # realtime-3d-room
 
-A shared 3D room. Open the URL, you are in it. Open it again in a second window
-and there are two of you, moving in real time.
+**A 3D room in your browser where everyone who opens the link sees each other move live.**
 
-React Three Fiber draws the room. Supabase Realtime carries everyone else. One
-guestbook table in Postgres is the only thing that survives you closing the tab,
-and a Row Level Security policy is all that protects it.
+![Two browser windows side by side, each showing both players moving in the same room](.github/media/demo.gif)
+
+It is a working example, and a guide, for adding live multiplayer to a website.
+React Three Fiber draws the room and Supabase carries everyone's movement, so
+there is no game server to run.
+
+**Use it if** you want people to see each other on a page (a virtual showroom, a
+shared workspace, a small game) and would like to skip the mistakes that cost
+the most time. **Look elsewhere if** you need competitive play, where a server
+has to decide who is right.
 
 **[Live demo](https://realtime-3d-room.vercel.app)** . **[The interpolation code](src/net/interpolation.ts)** . **[The spike](spike/RESULTS.md)**
 
 [![CI](https://github.com/OskarasM/realtime-3d-room/actions/workflows/ci.yml/badge.svg)](https://github.com/OskarasM/realtime-3d-room/actions/workflows/ci.yml)
 [![licence](https://img.shields.io/badge/licence-MIT-35e0f0)](LICENSE)
 
-The demo is two browser windows side by side. That is genuinely all it is, and
-the site under the canvas walks through the measurements that decided the shape
-of it. Every section of that page works with no connection at all, because an
-empty room and a paused free project are both ordinary states for it to be in.
-
-## This one is not on npm, and should not be
-
-Its two siblings are libraries and both publish. This is an application, and it
-has no importable surface: there is no component you could mount in your own
-project without also adopting a Supabase channel, a Zustand store and a room.
-Publishing it would be publishing a folder.
-
-The two parts that are genuinely reusable are
-[`src/net/interpolation.ts`](src/net/interpolation.ts), the snapshot buffer, and
-[`spike/rate-probe.ts`](spike/rate-probe.ts), the measurement harness. Between
-them they are about two hundred lines, and they are two hundred lines you should
-read and adapt rather than depend on. A dependency you would have to read anyway
-is worse than a file you copied and understood.
+Open the demo in two windows to see it work. The page under the room walks
+through the measurements behind the design, and still works when nobody else is
+there.
 
 ---
 
@@ -418,6 +409,20 @@ This is a presence demo, not a game engine. Cut on purpose:
 - **Shadows.** A dark disc under each player instead of a shadow map, which is the
   first thing to cost you frames on a mid-range phone and which nobody notices at
   this scale.
+
+## Why this is not on npm
+
+The two related projects below are libraries and both publish. This is an
+application, and it has no importable surface: there is no component you could mount in your own
+project without also adopting a Supabase channel, a Zustand store and a room.
+Publishing it would be publishing a folder.
+
+The two parts that are genuinely reusable are
+[`src/net/interpolation.ts`](src/net/interpolation.ts), the snapshot buffer, and
+[`spike/rate-probe.ts`](spike/rate-probe.ts), the measurement harness. Between
+them they are about two hundred lines, and they are two hundred lines you should
+read and adapt rather than depend on. A dependency you would have to read anyway
+is worse than a file you copied and understood.
 
 ## Stack
 
