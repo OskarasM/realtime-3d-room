@@ -3,6 +3,7 @@ import type { RealtimeChannel } from '@supabase/supabase-js'
 import { configError, isConfigured, supabase } from '../lib/supabase'
 import { colourFor, nameFor } from '../lib/colour'
 import { useRoomStore } from '../state/useRoomStore'
+import { claimIdentity, freshId, oneAtATime } from './identity'
 import { bufferFor, forgetEveryone, forgetPlayer, localPose } from './motion'
 import {
   CHANNEL,
@@ -17,6 +18,9 @@ import {
 
 /** Resend even when standing still, so somebody who just joined can see you. */
 const KEEPALIVE_MS = 2000
+
+/** How long to wait for the room before showing the recording instead. */
+const PATIENCE_MS = 2500
 
 /**
  * The whole network layer. One channel, two jobs.
@@ -39,6 +43,7 @@ export function useRoom(): void {
     const store = useRoomStore.getState()
 
     if (!isConfigured) {
+      store.setMe(stranger())
       store.setStatus('error', configError)
       return
     }
@@ -47,6 +52,13 @@ export function useRoom(): void {
     let sendTimer: ReturnType<typeof setInterval> | null = null
     let statsTimer: ReturnType<typeof setInterval> | null = null
     let cancelled = false
+    const patience = setTimeout(() => {
+      const { me, setMe, setSettled } = useRoomStore.getState()
+      // A paused project can take half a minute to fail. Nobody should have to
+      // wait that long to walk around.
+      if (!me) setMe(stranger())
+      setSettled()
+    }, PATIENCE_MS)
 
     const counters = { out: 0, in: 0, bad: 0 }
 
@@ -61,21 +73,26 @@ export function useRoom(): void {
     async function connect() {
       store.setStatus('connecting')
 
-      const user = await signIn()
-      if (!user || cancelled) return
-
-      const me: PresenceMeta = {
-        id: user,
-        name: nameFor(user),
-        colour: colourFor(user),
-        joinedAt: Date.now(),
+      const account = await oneAtATime(signIn)
+      if (cancelled) return
+      if (!account) {
+        // No room to join, but the floor still works. Somebody who arrives
+        // while the project is paused can walk around it with the recording.
+        useRoomStore.getState().setMe(stranger())
+        return
       }
-      useRoomStore.getState().setMe(me)
+
+      const id = await claimIdentity(account)
+      if (cancelled) return
+
+      const me = personFor(id)
+      useRoomStore.getState().setMe(me, account)
 
       channel = supabase.channel(CHANNEL, {
         config: {
-          // Keying presence by user id means a reconnect replaces your entry
-          // rather than leaving a ghost of you standing in the room.
+          // Keyed by this window's id, which outlives the socket, so a
+          // reconnect replaces your entry rather than leaving a ghost of you
+          // standing in the room.
           presence: { key: me.id },
         },
       })
@@ -90,6 +107,9 @@ export function useRoom(): void {
             if (meta) roster[key] = meta
           }
           useRoomStore.getState().setRoster(roster)
+          // Alone is only worth acting on once the room has said who is in it.
+          // The first sync can arrive before our own entry does.
+          if (roster[me.id]) useRoomStore.getState().setSettled()
           enforceCapacity(roster, me)
         })
         .on('presence', { event: 'leave' }, ({ key }) => {
@@ -241,6 +261,7 @@ export function useRoom(): void {
 
     return () => {
       cancelled = true
+      clearTimeout(patience)
       started.current = false
       if (sendTimer) clearInterval(sendTimer)
       if (statsTimer) clearInterval(statsTimer)
@@ -253,6 +274,15 @@ export function useRoom(): void {
   }, [])
 }
 
+/** Name and colour both come out of the id, so every client agrees on them. */
+function personFor(id: string): PresenceMeta {
+  return { id, name: nameFor(id), colour: colourFor(id), joinedAt: Date.now() }
+}
+
+/** Somebody to walk around as when there is no account to be. */
+const stranger = () => personFor(freshId())
+
+/** The account id for this browser, signing in only if it has never had one. */
 async function signIn(): Promise<string | null> {
   const {
     data: { session },

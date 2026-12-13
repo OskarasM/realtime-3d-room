@@ -1,5 +1,7 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Band } from '../ui/Band'
+import { Guestbook } from '../ui/Guestbook'
+import { More } from '../ui/More'
 import { CodeCard } from '../chrome'
 import { supabase } from '../lib/supabase'
 import { SOURCE } from '../site'
@@ -21,20 +23,21 @@ create policy "you may sign only as yourself"
 -- RLS denies anything a policy does not explicitly allow, so the
 -- absence of those two is what makes the guestbook append only.`
 
-type Attempt = { code: string; message: string; status: string; rows: string }
+type Attempt = { code: string; message: string; status: number; rows: number }
 
 /**
- * The silent refusal, promoted out of a floating panel and onto the page.
+ * Two attacks on the guestbook, run from the visitor's own browser.
  *
- * This is the section an employer should read twice. The publishable key is in
- * the JavaScript bundle and anybody can take it, so the guestbook is defended by
- * a Postgres policy rather than by client code, and the way to show that is to
- * attack it from the browser and print exactly what comes back.
+ * The publishable key is in the JavaScript bundle and anybody can take it, so
+ * the table is defended by a Postgres policy rather than by client code. The
+ * way to show that is to attack it and print exactly what comes back. Each one
+ * says what it proves before it is pressed.
  */
 export function Policy() {
   const [insert, setInsert] = useState<Attempt | null>(null)
   const [update, setUpdate] = useState<Attempt | null>(null)
   const [busy, setBusy] = useState<'insert' | 'update' | null>(null)
+  const [attacks, setAttacks] = useState(0)
 
   const signAsSomeoneElse = async () => {
     setBusy('insert')
@@ -44,11 +47,12 @@ export function Policy() {
       .from('guestbook')
       .insert({ user_id: crypto.randomUUID(), name: 'not me', colour: '#ff0000' })
     setInsert({
-      code: error?.code ?? 'null',
-      message: error?.message ?? 'It went through, which means the insert policy is missing.',
-      status: String(status),
-      rows: error ? '0' : '1',
+      code: error?.code || 'none',
+      message: error?.message || 'none',
+      status,
+      rows: error ? 0 : 1,
     })
+    setAttacks((n) => n + 1)
     setBusy(null)
   }
 
@@ -62,11 +66,12 @@ export function Policy() {
       .neq('user_id', '00000000-0000-4000-8000-000000000000')
       .select()
     setUpdate({
-      code: error?.code ?? 'null',
-      message: error?.message ?? 'null',
-      status: String(status),
-      rows: String(data?.length ?? 0),
+      code: error?.code || 'none',
+      message: error?.message || 'none',
+      status,
+      rows: data?.length ?? 0,
     })
+    setAttacks((n) => n + 1)
     setBusy(null)
   }
 
@@ -74,21 +79,21 @@ export function Policy() {
     <Band
       id="policy"
       mark="0 rows"
-      title="The database said no, and said nothing"
+      title="Try to break into the guestbook"
       lede={
         <>
-          The key that reaches this table is sitting in a public JavaScript bundle, where anybody can
-          take it. Try both attacks below. One is refused with an error; the other succeeds, changes
-          nothing, and tells you nothing, which is the more instructive of the two.
+          Every visitor signs one guestbook, and the key that reaches it is public, as it is on any
+          site like this. The rules live in the database, so having the key is not enough to change
+          anybody else&apos;s signature. Run both attacks and see.
         </>
       }
     >
       <div className="attacks">
         <article className="attack">
-          <h3>Sign the guestbook as somebody else</h3>
+          <h3>Sign as somebody else</h3>
           <p>
-            An insert with a <code>user_id</code> that is not yours. The policy checks the row
-            against your session, so this one comes back as a refusal you cannot miss.
+            Sends a signature with another person&apos;s id on it. If the rules work, the database
+            refuses it with an error.
           </p>
           <button
             className="button is-primary"
@@ -96,16 +101,23 @@ export function Policy() {
             onClick={signAsSomeoneElse}
             disabled={busy !== null}
           >
-            {busy === 'insert' ? 'Sending' : 'Try the insert'}
+            {busy === 'insert' ? 'Sending' : 'Forge a signature'}
           </button>
-          <Response result={insert} />
+          <Response
+            result={insert}
+            verdict={(result) =>
+              result.rows > 0
+                ? { safe: false, text: 'It went through. The rule that stops this is missing.' }
+                : { safe: true, text: 'Refused. The id did not match yours, so nothing was written.' }
+            }
+          />
         </article>
 
         <article className="attack">
-          <h3>Edit everybody else&apos;s row</h3>
+          <h3>Rename everybody</h3>
           <p>
-            An update with no <code>where</code> worth the name. There is no update policy at all, so
-            it does not error. It matches nothing, and returns an empty list with a 200.
+            Asks to change the name on every signature. If the rules work, you will be told it
+            succeeded, and no name will have changed.
           </p>
           <button
             className="button is-primary"
@@ -113,72 +125,95 @@ export function Policy() {
             onClick={editSomeoneElse}
             disabled={busy !== null}
           >
-            {busy === 'update' ? 'Sending' : 'Try the update'}
+            {busy === 'update' ? 'Sending' : 'Rename everybody'}
           </button>
-          <Response result={update} loud />
+          <Response
+            result={update}
+            verdict={(result) =>
+              result.rows > 0
+                ? { safe: false, text: 'Names changed. The table is missing its protection.' }
+                : {
+                    safe: true,
+                    text: 'Reported as a success, with 0 rows changed. Code that only checks for an error would miss that.',
+                  }
+            }
+          />
         </article>
+
+        <Guestbook attacks={attacks} />
       </div>
 
-      <div className="prose">
+      <More label="The rules that did it">
         <p>
-          The second response is the one worth sitting with. Row Level Security denies anything a
-          policy does not explicitly allow, so writing no update policy is what makes the guestbook
-          append only. The client is not told it was denied, because from Postgres&apos;s point of
-          view nothing was denied: the update ran against the rows you are allowed to see, which is
-          none of them, and updating zero rows is a success.
+          The feature is called Row Level Security. It refuses anything no rule allows. There is no
+          rule for changing or deleting a signature, so those requests run against the rows you are
+          allowed to change, which is none of them, and changing nothing counts as a success.
         </p>
         <p>
-          If you are building on this, the lesson is that a 200 with an empty array is not the same
-          as a write that happened, and any code that treats them as the same will report success to
-          a user whose change was silently discarded. Check the returned rows, not the absence of an
-          error.
+          The lesson for your own project is to check the rows that come back as well as the error.
+          One signature per visitor is enforced by the table itself, through a primary key on{' '}
+          <code>user_id</code>.
         </p>
-      </div>
-
-      <CodeCard filename="supabase/migrations/0001_guestbook.sql" status="the whole defence">
-        {POLICY_SQL}
-      </CodeCard>
-
-      <p className="source-line">
-        Full migration:{' '}
-        <a href={SOURCE('supabase/migrations/0001_guestbook.sql')}>
-          supabase/migrations/0001_guestbook.sql
-        </a>
-        . The primary key on <code>user_id</code> is doing the other half of the work: one signature
-        per visitor is enforced by the schema, so a second tab and a hand-written fetch fail the same
-        way.
-      </p>
+        <CodeCard filename="supabase/migrations/0001_guestbook.sql" status="extract">
+          {POLICY_SQL}
+        </CodeCard>
+        <p>
+          <a href={SOURCE('supabase/migrations/0001_guestbook.sql')}>Read the full migration</a>.
+        </p>
+      </More>
     </Band>
   )
 }
 
-/** Fixed height whether or not it has run, so pressing the button does not
- *  shove the rest of the section down the page. */
-function Response({ result, loud }: { result: Attempt | null; loud?: boolean }) {
-  return (
-    <div className={`response${result ? ' is-filled' : ''}`} role="status">
-      {result ? (
+type Verdict = { safe: boolean; text: string }
+
+/** The result in words first, then exactly what the database sent. Fixed height
+ *  whether or not it has run, so pressing the button does not shove the rest of
+ *  the section down the page. */
+function Response({
+  result,
+  verdict,
+}: {
+  result: Attempt | null
+  verdict: (result: Attempt) => Verdict
+}) {
+  let body: ReactNode = <p>Not run yet.</p>
+
+  if (result && result.status === 0) {
+    // The request never reached a database, which proves nothing either way.
+    body = (
+      <p>No answer from the database. It is offline, so this has not tested anything. Try again later.</p>
+    )
+  } else if (result) {
+    const { safe, text } = verdict(result)
+    body = (
+      <>
+        <p className={safe ? 'is-safe' : 'is-unsafe'}>{text}</p>
         <dl>
           <div>
-            <dt>error.code</dt>
-            <dd className={result.code === 'null' && loud ? 'is-loud' : undefined}>{result.code}</dd>
-          </div>
-          <div>
-            <dt>status</dt>
+            <dt>HTTP status</dt>
             <dd>{result.status}</dd>
           </div>
           <div>
-            <dt>rows affected</dt>
-            <dd className={result.rows === '0' && loud ? 'is-loud' : undefined}>{result.rows}</dd>
+            <dt>Rows changed</dt>
+            <dd>{result.rows}</dd>
+          </div>
+          <div>
+            <dt>Error code</dt>
+            <dd>{result.code}</dd>
           </div>
           <div className="response-message">
-            <dt>error.message</dt>
+            <dt>Error message</dt>
             <dd>{result.message}</dd>
           </div>
         </dl>
-      ) : (
-        <p>Nothing sent yet.</p>
-      )}
+      </>
+    )
+  }
+
+  return (
+    <div className="response" role="status">
+      {body}
     </div>
   )
 }

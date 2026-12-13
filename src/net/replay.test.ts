@@ -31,7 +31,7 @@ describe('the recorded trace', () => {
 })
 
 describe('Replay', () => {
-  const clean = { extraDelayMs: 0, lossPct: 0 }
+  const clean = { lossPct: 0 }
 
   it('delivers nothing before the clock has moved', () => {
     const replay = new Replay()
@@ -52,25 +52,20 @@ describe('Replay', () => {
     expect(delivered).toBeLessThan(35)
   })
 
-  it('holds packets back when extra delay is added', () => {
-    const early = new Replay()
-    early.reset(0)
-    const late = new Replay()
-    late.reset(0)
+  // The recorded visitor in the room pauses by holding its clock still.
+  it('delivers nothing more while the clock is held', () => {
+    const replay = new Replay()
+    for (let now = 0; now <= 1000; now += 16) replay.pump(now, clean)
+    const { delivered } = replay.stats()
 
-    for (let now = 0; now <= 1000; now += 16) {
-      early.pump(now, clean)
-      late.pump(now, { extraDelayMs: 300, lossPct: 0 })
-    }
-
-    expect(late.stats().delivered).toBeLessThan(early.stats().delivered)
-    expect(late.stats().delivered).toBeGreaterThan(0)
+    for (let frame = 0; frame < 60; frame++) replay.pump(1000, clean)
+    expect(replay.stats().delivered).toBe(delivered)
   })
 
   it('drops about the share of packets the loss setting asks for', () => {
     const replay = new Replay()
     replay.reset(0)
-    for (let now = 0; now <= 20000; now += 16) replay.pump(now, { extraDelayMs: 0, lossPct: 30 })
+    for (let now = 0; now <= 20000; now += 16) replay.pump(now, { lossPct: 30 })
 
     const { offered, delivered } = replay.stats()
     const lost = ((offered - delivered) / offered) * 100
@@ -84,7 +79,7 @@ describe('Replay', () => {
     const run = () => {
       const replay = new Replay()
       replay.reset(0)
-      for (let now = 0; now <= 5000; now += 16) replay.pump(now, { extraDelayMs: 0, lossPct: 12 })
+      for (let now = 0; now <= 5000; now += 16) replay.pump(now, { lossPct: 12 })
       return replay.stats()
     }
     expect(run()).toEqual(run())

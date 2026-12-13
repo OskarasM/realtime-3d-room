@@ -1,30 +1,19 @@
 import { Band } from '../ui/Band'
 import { ROOM_CAPACITY, TICK_HZ } from '../net/protocol'
+import { SOURCE } from '../site'
 
 const LIMITS = [
   {
-    title: 'No authoritative server',
-    body: 'Every client is trusted with its own position. Inbound packets are checked for shape and finiteness and clamped to the room, which stops a bad one removing an avatar permanently, but nothing here can tell the difference between walking and teleporting. Doing that properly means a server that knows where you were last tick, and that is a month of work rather than a weekend.',
+    title: 'Positions are trusted',
+    body: 'Each browser says where its own character is. Malformed positions are thrown away, but nothing can tell walking from teleporting. A competitive game needs a server that can.',
   },
   {
-    title: 'The room cap is courtesy, not a control',
-    body: `${ROOM_CAPACITY} is enforced by each client untracking itself when it finds it is over the line. A scripted client can ignore that entirely and keep broadcasting. Enforcing it properly needs Realtime Authorisation with a policy on realtime.messages, so the server refuses the join rather than the client declining it.`,
-  },
-  {
-    title: 'The free plan is the real ceiling',
-    body: `100 messages a second across the whole project, 20 presence messages a second, five presence calls per client per thirty seconds. Everyone in the room sends ${TICK_HZ} a second, which is what sets the cap at ${ROOM_CAPACITY} rather than at whatever the floor could hold.`,
-  },
-  {
-    title: 'No reconciliation, prediction or rollback',
-    body: 'Your own movement is local and immediate; everyone else is a replay. That asymmetry is the whole trick, and it is why none of the hard netcode is here. It also means a dropped packet is smoothed over rather than corrected, because there is nothing authoritative to correct against.',
-  },
-  {
-    title: 'No shadows, no post-processing',
-    body: 'A dark disc under each player instead of a shadow map. Shadow maps mean an extra depth pass every frame, which is the first thing to cost you frames on a mid-range phone, and at this scale nobody can tell.',
+    title: `The limit of ${ROOM_CAPACITY} is polite`,
+    body: `The free plan allows 100 messages a second and each person sends up to ${TICK_HZ}, so the room stops at ${ROOM_CAPACITY}. Each browser enforces that on itself, and a modified one could ignore it.`,
   },
   {
     title: 'The room is public',
-    body: 'One channel, one lobby, no private rooms and no accounts. Locking a room down means Realtime Authorisation and RLS policies on realtime.messages, which is the natural next step rather than a missing piece.',
+    body: 'There is one room, with no accounts and no private spaces. Private rooms would need access rules on the messages as well as on the table.',
   },
 ] as const
 
@@ -32,12 +21,12 @@ export function Limits() {
   return (
     <Band
       id="limits"
-      mark="honest"
-      title="What this is not"
+      mark="by design"
+      title="What it does not do"
       lede={
         <>
-          A presence demo, not a game engine, and an application rather than a package. The list
-          below is the one worth reading before you borrow anything from here.
+          This is a shared room, and it stops short of being a game engine. These are the gaps I left
+          on purpose. <a href={SOURCE('SECURITY.md')}>The security notes</a> cover them in full.
         </>
       }
     >
@@ -49,7 +38,6 @@ export function Limits() {
           </article>
         ))}
       </div>
-
     </Band>
   )
 }

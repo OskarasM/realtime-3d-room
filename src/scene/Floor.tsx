@@ -4,6 +4,8 @@ import { ROOM_HALF } from '../net/protocol'
 
 const WALL_H = 1.6
 const WALL_T = 0.25
+/** Further than this between press and release and it was a drag. */
+const DRAG_PX = 8
 
 /**
  * The room. A floor you can tap, a grid so movement is legible, and four low
@@ -20,8 +22,11 @@ export function Floor({
   onTap: (x: number, z: number) => void
   onHover: (x: number, z: number, over: boolean) => void
 }) {
-  const handle = (e: ThreeEvent<PointerEvent>) => {
+  // A click rather than a press, and only one that stayed put: dragging is how
+  // you look around, and looking around should not send you anywhere.
+  const handle = (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation()
+    if (e.delta > DRAG_PX) return
     onTap(e.point.x, e.point.z)
   }
 
@@ -38,7 +43,7 @@ export function Floor({
       <mesh
         rotation={[-Math.PI / 2, 0, 0]}
         position={[0, 0, 0]}
-        onPointerDown={handle}
+        onClick={handle}
         onPointerMove={move}
         onPointerOut={() => onHover(0, 0, false)}
       >

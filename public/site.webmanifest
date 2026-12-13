@@ -1,7 +1,7 @@
 {
   "name": "realtime-3d-room",
   "short_name": "3d-room",
-  "description": "A shared 3D room on Supabase Realtime, and the measurements that decided its shape.",
+  "description": "Walk around a 3D room with other people, live.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#070a10",

@@ -7,12 +7,18 @@ export const SOURCE = (path: string) => `${REPO_URL}/blob/main/${path}`
 
 export const BRAND = ['realtime-3d-', 'room'] as const
 
+export const AUTHOR = {
+  name: 'Oskaras Margevicius',
+  github: 'https://github.com/OskarasM',
+  linkedin: 'https://www.linkedin.com/in/oskaras-margevicius/',
+} as const
+
 export const NAV = [
   { href: '#pipeline', label: 'How' },
-  { href: '#presence', label: 'Presence' },
-  { href: '#interpolation', label: 'Delay' },
-  { href: '#policy', label: 'Policy' },
+  { href: '#interpolation', label: 'Smoothing' },
+  { href: '#policy', label: 'Security' },
   { href: '#run', label: 'Run it' },
+  { href: '#author', label: 'About' },
 ] as const
 
 export const SIBLING_SITES = [
@@ -32,5 +38,3 @@ export const SPIKE = {
   p95: 121.6,
   lossPct: 9.2,
 } as const
-
-export const formatMs = (ms: number) => `${Math.round(ms)} ms`

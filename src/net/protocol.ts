@@ -44,7 +44,7 @@ export const POSITION_EPSILON = 0.015
 
 /** One broadcast: where a player is and which way they are facing. */
 export type MovePayload = {
-  /** Player id, which is the Supabase auth user id. */
+  /** Player id. One per window: see identity.ts. */
   id: string
   x: number
   z: number
@@ -113,7 +113,7 @@ export function parseMove(input: unknown): MovePayload | null {
   if (typeof input !== 'object' || input === null) return null
 
   const { id, x, z, ry } = input as Record<string, unknown>
-  // Supabase user ids are UUIDs; the ceiling is only here so a megabyte of
+  // Ids are 36 characters; the ceiling is only here so a megabyte of
   // string cannot become a Map key we then keep a snapshot buffer under.
   if (typeof id !== 'string' || id.length === 0 || id.length > 64) return null
   if (!Number.isFinite(x) || !Number.isFinite(z) || !Number.isFinite(ry)) return null

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Band } from '../ui/Band'
+import { More } from '../ui/More'
 import probe from '../data/rate-probe.json'
 import { SOURCE } from '../site'
 
@@ -17,6 +18,11 @@ import { SOURCE } from '../site'
  */
 
 const SPEED = 10 // replay rate, so seventy five seconds of it takes seven and a half
+
+const refused = probe.calls.filter((call) => call.result !== 'ok')
+const REFUSED_SECONDS = Math.round(
+  refused.reduce((sum, call) => sum + call.durationMs, 0) / refused.length / 1000,
+)
 
 export function Presence() {
   const [elapsed, setElapsed] = useState<number | null>(null)
@@ -47,24 +53,24 @@ export function Presence() {
   return (
     <Band
       id="presence"
-      mark={`${probe.ok} / 30 s`}
-      title="Presence cannot carry position"
+      mark={`${probe.ok} per 30 s`}
+      title="The ready-made route is too slow for movement"
       lede={
         <>
-          Supabase Realtime allows five presence calls per client per thirty seconds. That is one
-          update every six seconds, which is not a position, so position had to go somewhere else.
-          Here is what the sixth call actually does.
+          Supabase has a feature for showing who is online, called Presence. It accepts five calls
+          per person every 30 seconds, and walking needs ten a second. This is what happened when I
+          went over the limit.
         </>
       }
     >
       <div className="controls">
         <button className="button is-primary" type="button" onClick={play}>
-          Replay the probe
+          Replay the test
         </button>
         <p className="controls-note" role="status">
           {showAll
-            ? `Recorded ${probe.recordedAt}. ${probe.attempts} track() calls, 400 ms apart, one client.`
-            : `t+${(clock / 1000).toFixed(1)} s of ${(probe.totalMs / 1000).toFixed(0)} s, replayed at ${SPEED}x.`}
+            ? `${probe.attempts} calls, 400 ms apart. Recorded ${probe.recordedAt}.`
+            : `${(clock / 1000).toFixed(1)} s of ${(probe.totalMs / 1000).toFixed(0)} s, at ${SPEED} times the speed.`}
         </p>
       </div>
 
@@ -72,7 +78,7 @@ export function Presence() {
         <div className="probe-head" role="row">
           <span role="columnheader">call</span>
           <span role="columnheader">result</span>
-          <span role="columnheader">time taken, to scale</span>
+          <span role="columnheader">how long it took, to scale</span>
           <span role="columnheader">ms</span>
         </div>
 
@@ -111,31 +117,29 @@ export function Presence() {
       </div>
 
       <div className="findings">
-        <Finding value={`${probe.ok} of ${probe.attempts}`} label="acknowledged" />
-        <Finding value={`call ${probe.firstFailureAt}`} label="first failure" warn />
-        <Finding value={`${(probe.totalMs / 1000).toFixed(0)} s`} label="to make 12 calls" warn />
-        <Finding value="10 s" label="per rejected call" warn />
+        <Finding value={`${probe.ok} of ${probe.attempts}`} label="calls were answered" />
+        <Finding value={`${REFUSED_SECONDS} s`} label="lost waiting on each refused call" warn />
+        <Finding value={`${(probe.totalMs / 1000).toFixed(0)} s`} label="for all twelve" warn />
       </div>
 
-      <div className="prose">
+      <More label="What this decided, and how it was measured">
         <p>
-          Twelve calls spaced 400 ms apart should take under five seconds. They took seventy five. A
-          rejected <code>track()</code> does not return an error, it sits there until the client side
-          timeout, so an implementation that put position on presence would not merely drop updates.
-          It would block for ten seconds at a time while dropping them.
+          Twelve calls 400 ms apart should take under five seconds. A refused <code>track()</code>{' '}
+          returns no error: it waits for the client to time out. Putting position on Presence would
+          have dropped most updates and stalled for ten seconds at a time while doing it.
         </p>
         <p>
-          The allowance matched the documentation exactly: five succeeded, the sixth did not. That is
-          the rare case where the published limit and the measured one agree, and it is worth saying
-          so, because the send rate ceiling in the same spike did not behave that way at all.
+          So Presence carries identity, which changes once, and position goes over Broadcast, which
+          has no per-person call limit and where losing one message does not matter. The limit is the
+          same on the paid plan, so paying does not change the decision.
         </p>
-      </div>
-
-      <p className="source-line">
-        Recording: <a href={SOURCE('src/data/rate-probe.json')}>src/data/rate-probe.json</a>. Produced
-        by <a href={SOURCE('spike/record-trace.ts')}>spike/record-trace.ts</a>, which you can run
-        against your own project with <code>npm run record</code>.
-      </p>
+        <p>
+          The recording is{' '}
+          <a href={SOURCE('src/data/rate-probe.json')}>src/data/rate-probe.json</a>, made by{' '}
+          <a href={SOURCE('spike/record-trace.ts')}>spike/record-trace.ts</a>. Run{' '}
+          <code>npm run record</code> to repeat it on your own project.
+        </p>
+      </More>
     </Band>
   )
 }

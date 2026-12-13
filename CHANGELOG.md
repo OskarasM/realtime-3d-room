@@ -4,6 +4,53 @@ All notable changes are documented here. This is an application rather than a
 package, so there is nothing published to version. Dates are when the change
 reached `main`.
 
+## 2026-12-13
+
+### Added
+
+- A recorded visitor, driven by `src/data/packet-trace.json`, when nobody else is
+  in the room or the live service cannot be reached. It is labelled as a
+  recording, never counted as a person, and stays still under a reduced motion
+  preference until it is started.
+- Three steps under the room: move, see someone else move, turn smoothing off and
+  on. Phones get touch instructions, and a share button in place of the second
+  window.
+- Names over people's heads.
+- A block saying who built this.
+- `tests/room.spec.ts`, which puts several windows in one room against a stand-in
+  for Supabase.
+
+### Fixed
+
+- A second window in the same browser replaced the first person instead of adding
+  another, because both used the saved session's user id. Each window now has its
+  own id, with no extra account and no extra guestbook row.
+- Somebody who reconnected stayed frozen on other people's screens, because their
+  avatar kept reading a position buffer that had been thrown away.
+- The room took arrow keys meant for the page and its sliders, and browser
+  shortcuts such as Ctrl+D.
+- On a phone, a swipe over the room could not scroll the page, and on a desktop
+  the scroll wheel zoomed the camera instead.
+- Dragging to look around also sent you walking to where the drag began.
+- The sides of the room were cut off on narrow screens.
+- Links in the text were drawn with a permanent focus outline.
+- The browser tests read `.env`, so a contributor who had filled it in ran them
+  against their own project.
+
+### Changed
+
+- Headline, labels and section copy rewritten in everyday words, with the
+  technical term second. Detail is folded, and the page is shorter.
+- Nothing on the page is set smaller than 13px.
+- Losing the connection no longer covers the room. You can keep walking.
+- The 3D renderer loads after the page has painted instead of before it. See
+  `RECORDING.md`.
+
+### Removed
+
+- The extra delay slider. It moved both panes together, so it showed nothing
+  about smoothing.
+
 ## 2026-08-24
 
 ### Fixed

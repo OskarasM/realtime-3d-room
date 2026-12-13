@@ -4,7 +4,6 @@ import { ROOM_HALF } from '../net/protocol'
 
 export type PaneHandle = {
   draw: (sample: Sample | null) => void
-  clear: () => void
 }
 
 /** How many past positions the trail keeps. At 60 Hz this is about a second
@@ -66,10 +65,6 @@ export function Pane({
         trailPoints.map((p) => `${p.x.toFixed(2)},${p.z.toFixed(2)}`).join(' '),
       )
     },
-    clear() {
-      points.current = []
-      trail.current?.setAttribute('points', '')
-    },
   }))
 
   const grid: number[] = []
@@ -79,7 +74,7 @@ export function Pane({
     <figure className={`pane is-${tone}`}>
       <figcaption>
         <span className="pane-label">{label}</span>
-        <code className="pane-note">{note}</code>
+        <span className="pane-note">{note}</span>
       </figcaption>
 
       <svg viewBox={`${-ROOM_HALF} ${-ROOM_HALF} ${ROOM_HALF * 2} ${ROOM_HALF * 2}`} role="img">

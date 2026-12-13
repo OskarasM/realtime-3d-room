@@ -9,7 +9,7 @@ import type { ReactNode } from 'react'
  * would make them identical if hue were the only thing separating them, so each
  * one's primary layout axis and repeating unit differ instead. Here the axis
  * runs horizontally, the repeating unit is a tick, and each section is marked
- * with a moment rather than a number: t+0, t+120ms, 5 / 30 s.
+ * with the figure it is about: 5 per 30 s, 120 ms late, 0 rows.
  *
  * The marker sits on the rule rather than above it, which is why this does not
  * use SectionHeading from chrome/index.tsx. It reuses that stylesheet's class
@@ -46,14 +46,5 @@ export function Band({
         {children}
       </div>
     </section>
-  )
-}
-
-/** The full-bleed accent strip. Punctuation, used exactly once on this page. */
-export function Strip({ children }: { children: ReactNode }) {
-  return (
-    <aside className="strip">
-      <p>{children}</p>
-    </aside>
   )
 }

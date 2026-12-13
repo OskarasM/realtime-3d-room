@@ -8,8 +8,8 @@ Target length three minutes. Shot list first, then what to say over each shot.
   Left window is "you", right window is "them".
 - Both on the deployed URL, not localhost. It should look like a thing that
   exists.
-- Right window in a fresh incognito profile, so it signs in as a different
-  anonymous user and gets a different colour.
+- Open the right window with the "Open a second window" button. Each window is
+  its own visitor, with its own name and colour.
 - Editor open on `src/net/interpolation.ts` at the `sample` method, font size up
   to about 18px. Nothing else in the tab bar.
 - Supabase dashboard open on the SQL editor in a third tab, query already pasted
@@ -72,7 +72,7 @@ table.
 
 This is the most important shot in the recording. Do not rush it.
 
-**Shot.** Both windows. Left window: click Interpolation to **off**. Then move
+**Shot.** Both windows. Left window: turn Smoothing **off**. Then move
 continuously in the right window for a good eight seconds so the stutter in the
 left window is unmistakable.
 
@@ -80,7 +80,7 @@ left window is unmistakable.
 > packet as it lands. The screen refreshes sixty times a second, so five frames
 > out of six have no new information in them. It teleports.
 
-**Shot.** Click Interpolation back **on**. Move again, same path, same speed.
+**Shot.** Turn Smoothing back **on**. Move again, same path, same speed.
 
 > Same data rate. Same packets. The difference is that I am no longer drawing the
 > newest position.
@@ -97,13 +97,13 @@ left window is unmistakable.
 
 ## 5. RLS (2:10 to 2:45)
 
-**Shot.** Left window, open the guestbook panel, show the entries.
+**Shot.** Left window, scroll to the guestbook, show the entries.
 
 > One thing here survives you closing the tab: a guestbook row in Postgres. Which
 > makes it the one thing that has to be defended, because the API key that
 > reaches it is sitting in a public JavaScript bundle.
 
-**Shot.** Click "Try signing as someone else". Let the red rejection text land.
+**Shot.** Click "Forge a signature". Let the refusal land.
 
 > That button is a real hostile insert from the browser, signing as a user id
 > that is not mine. Row Level Security rejects it. The key is not the security
@@ -135,45 +135,23 @@ only parts of this that nobody else's demo has.
 
 ---
 
-## An unfinished performance thread, recorded rather than dropped
+## The renderer used to load before the page did
 
-Lighthouse on the deployed site reports performance in the low 80s against 95
-and 96 for the two sibling projects, and the cause is one thing: the 910 kB
-React Three Fiber chunk is a static dependency of the entry, so the browser
-fetches and parses the whole renderer before it paints anything.
+Until December 2026 the React Three Fiber chunk was a static dependency of the
+entry, so the browser fetched the whole renderer before it painted anything,
+even though `src/scene/Room.tsx` is lazily imported. The `manualChunks` rules in
+`vite.config.ts` were the cause: they put code the entry needs into the same
+chunk as the renderer, and naming more chunks never separated the two.
 
-`src/scene/Room.tsx` is lazily imported, and that is correct: it produces its
-own chunk and the build lists r3f as that chunk's dependency. It is also
-statically reachable, and that is the part not yet solved. The entry chunk
-imports two bindings from the r3f chunk. One of them is React's JSX factory,
-identified by reading the minified chunk: it has the shape of
-`react/jsx-runtime`, which every component in the entry calls.
+Removing the rules and letting the dynamic import do the splitting fixed it.
+Sizes are gzipped, from `npm run build`:
 
-Naming chunks explicitly fixed this twice and then stopped working:
+| | Before first paint | After |
+|---|---|---|
+| With `manualChunks` | about 374 kB, renderer included | 2 kB |
+| Without | 133 kB | 244 kB |
 
-| Attempt | Result |
-|---|---|
-| Give React its own chunk | Entry chunk 237 kB to 59 kB. r3f still preloaded. |
-| Move zustand in with React | No change. R3F uses zustand, but that was not the edge. |
-| Route every unmatched node_modules id to a vendor chunk | No change at all, byte-identical output. |
-| Match `jsx-runtime` by name, first rule | No change at all, byte-identical output. |
-
-The last two producing byte-identical output is the useful signal: the id that
-`manualChunks` receives for the automatic JSX runtime does not contain
-`jsx-runtime` or `node_modules`, so no rule written against the id string can
-reach it. It is likely a virtual module id injected by the React plugin.
-
-What is committed is the part that is proven: the React chunk, which is a real
-reduction in the entry, and the lazy scene, which is correct on its own terms
-and which the browser suite now covers properly. What is not committed is four
-rounds of guessing that changed nothing.
-
-The next thing to try is `experimental.renderBuiltUrl` or dropping
-`manualChunks` entirely and letting the automatic dynamic-import split do the
-work, measured rather than assumed. Whoever picks this up: the check is one
-line, and it is the only check that matters.
+The check is one line. If anything is printed, something is in front of first
+paint again.
 
     grep -o '<link[^>]*modulepreload[^>]*>' dist/index.html
-
-If `r3f` appears in that output, the scene is still in front of first paint,
-whatever the chunk listing says.
