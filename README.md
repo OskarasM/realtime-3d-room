@@ -20,9 +20,12 @@ has to decide who is right.
 [![CI](https://github.com/OskarasM/realtime-3d-room/actions/workflows/ci.yml/badge.svg)](https://github.com/OskarasM/realtime-3d-room/actions/workflows/ci.yml)
 [![licence](https://img.shields.io/badge/licence-MIT-35e0f0)](LICENSE)
 
-Open the demo in two windows to see it work. The page under the room walks
-through the measurements behind the design, and still works when nobody else is
-there.
+Open the demo in two windows to see it work: each window is its own visitor. If
+nobody else is there, a recorded visitor walks around with you, labelled as a
+recording. The page under the room walks through the measurements behind the
+design, and all of it works when the live service is down.
+
+Built by Oskaras Margevicius. [LinkedIn](https://www.linkedin.com/in/oskaras-margevicius/)
 
 ---
 
@@ -179,7 +182,7 @@ Ten updates a second sounds like plenty. The screen refreshes sixty times a
 second, so five out of every six frames have no new information in them.
 
 Draw each packet the moment it lands and the other player teleports ten times a
-second. **Open the demo and turn "Interpolation" off in the panel to see it.**
+second. **Open the demo and turn "Smoothing" off under the room to see it.**
 It is not subtle.
 
 It gets worse, because packets do not arrive politely spaced. Eight clients at
@@ -318,7 +321,7 @@ rule is enforced.
 
 ### Watching it hold
 
-Do not take my word for it. The demo has a **"Try signing as someone else"**
+Do not take my word for it. The demo has a **"Forge a signature"**
 button that runs a genuine hostile insert from your browser. Here is the same
 thing run directly against Postgres as an authenticated user:
 
@@ -401,8 +404,10 @@ This is a presence demo, not a game engine. Cut on purpose:
   [`parseMove`](src/net/protocol.ts), which is enough to stop a bad packet
   removing an avatar permanently. It is not enough to stop someone teleporting:
   that needs a server that knows where you were last tick.
-- **No accounts, chat, or uploaded avatars.** Name and colour are derived from
-  your anonymous user id.
+- **No accounts, chat, or uploaded avatars.** Name and colour are derived from an
+  id. The first window uses your anonymous user id and any window opened beside it
+  gets one of its own, so two windows are two people with one account between them
+  and one guestbook signature. See [`identity.ts`](src/net/identity.ts).
 - **No private channels.** The room is public. Locking one down means Realtime
   Authorisation and RLS policies on `realtime.messages`, which is the natural next
   step if you want a private room.

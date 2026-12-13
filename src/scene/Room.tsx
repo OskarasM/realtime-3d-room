@@ -1,15 +1,24 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Group, Mesh } from 'three'
-import { Canvas, useFrame } from '@react-three/fiber'
+import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import { Floor } from './Floor'
 import { LocalPlayer, type TapTarget } from './LocalPlayer'
+import { RecordedPlayer } from './RecordedPlayer'
 import { RemotePlayer } from './RemotePlayer'
-import { useOccupants, useRoomStore } from '../state/useRoomStore'
+import { TOUCH } from '../ui/touch'
+import { useOccupants, useRecordedCompany, useRoomStore } from '../state/useRoomStore'
+
+const CAMERA_Y = 7.4
+const CAMERA_Z = 9.4
+const LOOK_AT_Y = 0.6
+/** The angle those three put the camera at, measured down from straight above. */
+const TILT = Math.atan2(CAMERA_Z, CAMERA_Y - LOOK_AT_Y)
 
 export function Room({ frameloop = 'always' }: { frameloop?: 'always' | 'never' }) {
   const me = useRoomStore((s) => s.me)
   const occupants = useOccupants()
+  const recorded = useRecordedCompany()
   const [target, setTarget] = useState<TapTarget>(null)
 
   const clearTarget = useCallback(() => setTarget(null), [])
@@ -28,6 +37,8 @@ export function Room({ frameloop = 'always' }: { frameloop?: 'always' | 'never' 
       // WebGL the instrument panels became the first child and inherited a
       // full-bleed width that knocked them off the page's own margin.
       className="stage-gl"
+      role="img"
+      aria-label="The 3D room. Everyone in it is listed in the panel called In the room."
       // Paused once the stage has scrolled off screen. A WebGL scene that keeps
       // drawing while nobody is looking at it is spending someone's battery to
       // produce nothing, and this page argues about frame budget.
@@ -39,7 +50,7 @@ export function Room({ frameloop = 'always' }: { frameloop?: 'always' | 'never' 
       gl={{ antialias: true, powerPreference: 'high-performance' }}
       // Lets R3F drop resolution rather than frames if the device struggles.
       performance={{ min: 0.5 }}
-      camera={{ position: [0, 7.4, 9.4], fov: 50, near: 0.1, far: 90 }}
+      camera={{ position: [0, CAMERA_Y, CAMERA_Z], fov: 50, near: 0.1, far: 90 }}
     >
       <color attach="background" args={['#070a10']} />
       <fog attach="fog" args={['#070a10', 16, 42]} />
@@ -61,13 +72,18 @@ export function Room({ frameloop = 'always' }: { frameloop?: 'always' | 'never' 
           <RemotePlayer key={p.id} player={p} />
         ))}
 
+      {recorded ? <RecordedPlayer /> : null}
+
       <OrbitControls
-        target={[0, 0.6, 0]}
+        target={[0, LOOK_AT_Y, 0]}
         enablePan={false}
-        minDistance={6}
-        maxDistance={20}
-        minPolarAngle={0.35}
-        maxPolarAngle={1.35}
+        // Off, because the room is as wide as the page. Scrolling with the
+        // pointer over it zoomed the camera instead of moving down the page.
+        enableZoom={false}
+        // Fixed on a phone, where a vertical swipe belongs to the page and
+        // would otherwise tip the room over on its way past.
+        minPolarAngle={TOUCH ? TILT : 0.35}
+        maxPolarAngle={TOUCH ? TILT : 1.35}
         // Keeping the camera roughly behind the room means W stays "away from
         // me" on screen. Movement is world relative, so letting the camera swing
         // all the way round would quietly invert the controls.
@@ -76,9 +92,31 @@ export function Room({ frameloop = 'always' }: { frameloop?: 'always' | 'never' 
         makeDefault
       />
 
+      <FitToWidth />
       <FpsMeter />
     </Canvas>
   )
+}
+
+/**
+ * Step back on a narrow screen.
+ *
+ * The field of view is vertical, so a narrower canvas crops the sides of the
+ * room, and on a phone people walked off the edge of the picture while still
+ * well inside the walls. Only runs when the shape of the canvas changes, so it
+ * does not fight somebody who has moved the camera.
+ */
+function FitToWidth() {
+  const camera = useThree((s) => s.camera)
+  const back = useThree((s) =>
+    Math.min(1.6, Math.max(1, Math.round((14 * s.size.height) / s.size.width) / 10)),
+  )
+
+  useEffect(() => {
+    camera.position.set(0, CAMERA_Y * back, CAMERA_Z * back)
+  }, [camera, back])
+
+  return null
 }
 
 /**

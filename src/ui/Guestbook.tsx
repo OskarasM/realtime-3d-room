@@ -1,101 +1,90 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { colourFor, nameFor } from '../lib/colour'
 import { useRoomStore } from '../state/useRoomStore'
 
-export type Entry = {
-  user_id: string
-  name: string
-  colour: string
-  signed_at: string
-}
+type Entry = { user_id: string; name: string; colour: string; signed_at: string }
+
+const SHOWN = 5
 
 /**
- * The one thing here that outlives the session.
+ * The one thing here that outlives the session, and the thing the two tests
+ * beside it attack.
  *
  * Everything else is presence and broadcast, which exist only while the socket
- * does. This is a Postgres table, and the only thing between it and a stranger
- * holding the publishable key is a Row Level Security policy. Walking in signs
- * it; the policy section further down the page attacks it.
+ * does. This is a Postgres table. It is read again after every attack, so the
+ * page shows the rows surviving rather than asking to be believed.
  */
-export function Guestbook() {
-  const me = useRoomStore((s) => s.me)
-  const status = useRoomStore((s) => s.status)
+export function Guestbook({ attacks }: { attacks: number }) {
+  const accountId = useRoomStore((s) => s.accountId)
   const [entries, setEntries] = useState<Entry[]>([])
-  const [error, setError] = useState<string | null>(null)
-  const [open, setOpen] = useState(false)
+  const [total, setTotal] = useState<number | null>(null)
 
   const load = useCallback(async () => {
-    const { data, error } = await supabase
+    const { data, count, error } = await supabase
       .from('guestbook')
-      .select('user_id, name, colour, signed_at')
+      .select('user_id, name, colour, signed_at', { count: 'exact' })
       .order('signed_at', { ascending: false })
-      .limit(30)
-    if (error) setError(error.message)
-    else setEntries(data ?? [])
+      .limit(SHOWN)
+    if (error) return
+    setEntries(data ?? [])
+    setTotal(count)
   }, [])
 
   useEffect(() => {
-    if (!me || status === 'booting' || status === 'error') return
+    if (!accountId) return
 
     void (async () => {
-      // ignoreDuplicates because signing twice is not an error, it is the
-      // primary key on user_id doing its job. A plain insert works too and
-      // comes back 409, but that is a red line in everybody's console for
-      // something that behaved exactly as intended.
-      const { error } = await supabase.from('guestbook').upsert(
-        { user_id: me.id, name: me.name, colour: me.colour },
+      // Signed as the account, not as this window, so a second window adds
+      // nothing. ignoreDuplicates because signing twice is not an error, it is
+      // the primary key on user_id doing its job.
+      await supabase.from('guestbook').upsert(
+        { user_id: accountId, name: nameFor(accountId), colour: colourFor(accountId) },
         { onConflict: 'user_id', ignoreDuplicates: true },
       )
-      if (error) setError(error.message)
       await load()
     })()
-  }, [me, status, load])
+  }, [accountId, load])
+
+  useEffect(() => {
+    if (attacks > 0) void load()
+  }, [attacks, load])
 
   return (
-    <section className="panel guestbook" aria-label="Guestbook">
-      <h2 className="sr-only">Guestbook</h2>
-      <button
-        className="panel-head panel-toggle"
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        aria-expanded={open}
-        aria-controls="guestbook-body"
-      >
-        <span>Guestbook</span>
-        <span className="panel-count">
-          {entries.length} {open ? '-' : '+'}
-        </span>
-      </button>
-
-      {open ? (
-        <div className="panel-block" id="guestbook-body">
-          {error ? <p className="panel-error">{error}</p> : null}
-
-          <ul className="roster is-scrolling" tabIndex={0} role="region" aria-label="Recent signatures, scrollable">
+    <aside className="guestbook" aria-label="Guestbook">
+      <h3>The guestbook</h3>
+      {total === null ? (
+        <p>Out of reach while the live room is offline.</p>
+      ) : (
+        <>
+          <p>
+            <strong>{total.toLocaleString('en-GB')}</strong>{' '}
+            {total === 1 ? 'signature' : 'signatures'}
+            {attacks > 0 ? ', read again after your last test' : ''}. Yours was added when you
+            arrived, under a made-up name.
+          </p>
+          <ul className="roster">
             {entries.map((e) => (
               <li key={e.user_id}>
                 <span className="swatch" style={{ backgroundColor: e.colour }} aria-hidden="true" />
                 <span className="roster-name">{e.name}</span>
-                <span className="roster-when">{ago(e.signed_at)}</span>
+                <span className="roster-tag">
+                  {e.user_id === accountId ? 'you' : ago(e.signed_at)}
+                </span>
               </li>
             ))}
-            {entries.length === 0 ? <li className="roster-empty">Nobody has signed yet.</li> : null}
           </ul>
-
-          <p className="panel-note">
-            Signed for you when you walked in. Nobody can edit or remove a row, including their own.{' '}
-            <a href="#policy">See why</a>.
-          </p>
-        </div>
-      ) : null}
-    </section>
+        </>
+      )}
+    </aside>
   )
 }
 
-export function ago(iso: string): string {
+function ago(iso: string): string {
   const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000)
   if (s < 60) return 'just now'
-  if (s < 3600) return `${Math.floor(s / 60)}m`
-  if (s < 86400) return `${Math.floor(s / 3600)}h`
-  return `${Math.floor(s / 86400)}d`
+  if (s < 3600) return `${Math.floor(s / 60)} min ago`
+  if (s < 86400) return `${Math.floor(s / 3600)} h ago`
+  const days = Math.floor(s / 86400)
+  return days === 1 ? 'yesterday' : `${days} days ago`
 }

@@ -33,10 +33,7 @@
   font-display: swap;
 }
 
-/* Display. Anybody carries a width axis as well as a weight axis, and the
-   width axis is this site's one voice moment: the delay figure in the hero is
-   set from measured packet arrival, so the type is literally as wide as the
-   gap between two packets. */
+/* Display. Headings only. */
 @font-face {
   font-family: "Anybody";
   src: url("/fonts/anybody-var.woff2") format("woff2-variations");

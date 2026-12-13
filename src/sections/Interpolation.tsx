@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Band } from '../ui/Band'
+import { More } from '../ui/More'
 import { Pane, type PaneHandle } from '../ui/Pane'
 import { Replay } from '../net/replay'
 import { packetTrace } from '../net/replay'
@@ -23,34 +24,42 @@ export function Interpolation() {
   const smoothPane = useRef<PaneHandle>(null)
   const replay = useRef(new Replay())
   const frame = useRef(0)
+  const clock = useRef(0)
 
-  const [extraDelayMs, setExtraDelayMs] = useState(0)
-  const [lossPct, setLossPct] = useState(0)
-  const [running, setRunning] = useState(true)
+  // Starts where a full room was measured, not at zero: a lost update is the
+  // ordinary case this has to cope with.
+  const [lossPct, setLossPct] = useState(Math.round(SPIKE.lossPct))
+  const [running, setRunning] = useState(
+    // Motion is the content here, so a reduced motion preference turns it into
+    // something you start rather than removing it.
+    () => !matchMedia('(prefers-reduced-motion: reduce)').matches,
+  )
   const [stats, setStats] = useState({ offered: 0, delivered: 0, p50: 0, p95: 0 })
 
-  // Read from refs inside the loop rather than from the closure, so changing a
+  // Read from a ref inside the loop rather than from the closure, so moving the
   // slider does not have to tear down and restart the animation frame.
-  const options = useRef({ extraDelayMs, lossPct })
-  options.current = { extraDelayMs, lossPct }
+  const options = useRef({ lossPct })
+  options.current = { lossPct }
 
   useEffect(() => {
-    // Motion is the content here, so it is not simply disabled under a reduced
-    // motion preference: it becomes a play button, and the numbers underneath
-    // are readable either way.
-    const reduced =
-      typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
-    if (reduced) setRunning(false)
-  }, [])
-
-  useEffect(() => {
+    const draw = () => {
+      replay.current.pump(clock.current, options.current)
+      rawPane.current?.draw(replay.current.buffer.sampleRaw())
+      smoothPane.current?.draw(replay.current.buffer.sample(clock.current))
+    }
+    // Once even when paused, or somebody with reduced motion gets two empty
+    // squares until they press play.
+    draw()
     if (!running) return
 
+    let last = performance.now()
     let lastPublish = 0
     const loop = (now: number) => {
-      replay.current.pump(now, options.current)
-      rawPane.current?.draw(replay.current.buffer.sampleRaw())
-      smoothPane.current?.draw(replay.current.buffer.sample(now))
+      // Its own clock, so a pause stops the recording instead of letting it
+      // run on and then rush to catch up.
+      clock.current += Math.min(Math.max(now - last, 0), 100)
+      last = now
+      draw()
 
       // The panes are written to every frame; React hears about the numbers
       // four times a second, which is as often as a p95 is worth reading.
@@ -66,26 +75,19 @@ export function Interpolation() {
     return () => cancelAnimationFrame(frame.current)
   }, [running])
 
-  const restart = useCallback(() => {
-    replay.current = new Replay()
-    rawPane.current?.clear()
-    smoothPane.current?.clear()
-    setStats({ offered: 0, delivered: 0, p50: 0, p95: 0 })
-  }, [])
-
   const deliveredPct =
     stats.offered === 0 ? 100 : Math.round((stats.delivered / stats.offered) * 1000) / 10
 
   return (
     <Band
       id="interpolation"
-      mark={`t+${RENDER_DELAY_MS}ms`}
-      title="Drawing a packet when it arrives looks like teleporting"
+      mark={`${RENDER_DELAY_MS} ms late`}
+      title="Slightly late looks smoother"
       lede={
         <>
-          At {TICK_HZ} updates a second, a position lands every 100 ms. Setting the avatar there the
-          instant it arrives is a teleport ten times a second. Drag the two sliders and watch which
-          pane stops being watchable.
+          Positions arrive {TICK_HZ} times a second, and a screen redraws more often than that. Draw
+          each one as it lands and people jump. Draw them {RENDER_DELAY_MS} ms late and there is
+          nearly always a next position to glide towards.
         </>
       }
     >
@@ -93,34 +95,28 @@ export function Interpolation() {
         <div className="panes">
           <Pane
             ref={rawPane}
-            label="Drawn on arrival"
-            note="buffer.sampleRaw()"
+            label="Smoothing off"
+            note="drawn on arrival"
             tone="warn"
-            description="A top-down view of one player walking a square circuit, moved to each position the moment its packet lands."
+            description="A top-down view of one person walking a square, moved to each position the moment it arrives."
           />
           <Pane
             ref={smoothPane}
-            label={`Drawn ${RENDER_DELAY_MS} ms late`}
-            note="buffer.sample(now)"
+            label="Smoothing on"
+            note={`drawn ${RENDER_DELAY_MS} ms late`}
             tone="accent"
-            description="The same player from the same packets, drawn between the two positions either side of the moment 120 ms ago."
+            description="The same person from the same updates, drawn between the two positions either side of the moment 120 ms ago."
           />
         </div>
 
         <div className="controls">
-          <Slider
-            id="delay"
-            label="Extra delay"
-            value={extraDelayMs}
-            min={0}
-            max={300}
-            step={10}
-            unit="ms"
-            onChange={setExtraDelayMs}
-          />
+          <p>
+            One recorded walk, drawn both ways by the code the room uses. Drag the slider to lose more
+            of it on the way.
+          </p>
           <Slider
             id="loss"
-            label="Packet loss"
+            label="Lost updates"
             value={lossPct}
             min={0}
             max={30}
@@ -128,17 +124,17 @@ export function Interpolation() {
             unit="%"
             onChange={setLossPct}
           />
-          <div className="controls-buttons">
-            <button className="button" type="button" onClick={() => setRunning((r) => !r)}>
-              {running ? 'Pause' : 'Play'}
-            </button>
-            <button className="button" type="button" onClick={restart}>
-              Restart
-            </button>
-          </div>
+          <p>
+            A full room of {SPIKE.clients} lost {SPIKE.lossPct}% when I measured it, so the slider
+            starts at {Math.round(SPIKE.lossPct)}%.
+          </p>
+          <button className="button" type="button" onClick={() => setRunning((r) => !r)}>
+            {running ? 'Pause' : 'Play'}
+          </button>
         </div>
       </div>
 
+      <More label={`The measurements, and why ${RENDER_DELAY_MS} ms`}>
       <div className="table-scroll" tabIndex={0} role="region" aria-label="Arrival statistics, scrollable">
         <table className="data-table">
         <caption className="sr-only">
@@ -155,19 +151,19 @@ export function Interpolation() {
         </thead>
         <tbody>
           <tr>
-            <th scope="row">Inter-arrival p50</th>
+            <th scope="row">Typical gap between updates (p50)</th>
             <td className="num">{stats.p50} ms</td>
             <td className="num">{packetTrace.interArrivalMs.p50} ms</td>
             <td className="num">{SPIKE.p50} ms</td>
           </tr>
           <tr>
-            <th scope="row">Inter-arrival p95</th>
+            <th scope="row">95% of gaps are shorter than (p95)</th>
             <td className="num">{stats.p95} ms</td>
             <td className="num">{packetTrace.interArrivalMs.p95} ms</td>
             <td className="num">{SPIKE.p95} ms</td>
           </tr>
           <tr>
-            <th scope="row">Delivered</th>
+            <th scope="row">Updates that arrived</th>
             <td className="num">{deliveredPct}%</td>
             <td className="num">{packetTrace.deliveredPct}%</td>
             <td className="num">{SPIKE.deliveredPct}%</td>
@@ -176,40 +172,29 @@ export function Interpolation() {
         </table>
       </div>
 
-      <div className="prose">
         <p>
-          The 120 ms was chosen before any of this was measured: one full packet interval at 10 Hz,
-          plus 20 ms of slack for jitter. The recording then put the 95th percentile gap at{' '}
-          {packetTrace.interArrivalMs.p95} ms between two clients and the spike put it at{' '}
-          {SPIKE.p95} ms across a full room, so the delay sits almost exactly on the measurement it
-          needs to cover. That is luck as much as judgement, and the useful part is that it can now
-          be checked rather than asserted.
+          The delay is one full gap at {TICK_HZ} updates a second, plus 20 ms of slack. I chose it
+          before measuring. The gap it has to cover then came out at {packetTrace.interArrivalMs.p95}{' '}
+          ms between two clients and {SPIKE.p95} ms across a full room.
         </p>
         <p>
-          The recording itself lost nothing at all: {packetTrace.received} of {packetTrace.sent}{' '}
-          packets arrived between two clients on an idle channel. Loss only appeared under the
-          aggregate load of {SPIKE.clients} clients, where {SPIKE.lossPct} per cent went missing
-          while the project was still under its documented ceiling. That is why the loss slider is a
-          slider rather than part of the recording: it is a condition you have to reach, not one
-          that is always there.
+          A lost update becomes a longer glide between the two either side of it. When the gap is too
+          long to bridge, the character stops where it was last seen. Guessing ahead would look
+          smoother until somebody turned, and then they would snap back.
         </p>
         <p>
-          Turn the loss up and the smoothed pane degrades gracefully, because a dropped packet just
-          becomes a longer interpolation between the two either side of it. It stops holding at the
-          point where the gap is wider than the buffer can straddle, and then it freezes rather than
-          extrapolating, which is a decision you can read in{' '}
-          <a href={SOURCE('src/net/interpolation.ts')}>interpolation.ts</a>: guessing forward can
-          overshoot, and an avatar that overshoots has to snap back.
+          The recording itself lost nothing: {packetTrace.received} of {packetTrace.sent} updates
+          arrived. Loss only appeared with {SPIKE.clients} clients connected, so the slider adds it
+          afterwards.
         </p>
-      </div>
-
-      <p className="source-line">
-        Recording: <a href={SOURCE('src/data/packet-trace.json')}>src/data/packet-trace.json</a>,{' '}
-        {packetTrace.recordedAt}. Replay:{' '}
-        <a href={SOURCE('src/net/replay.ts')}>src/net/replay.ts</a>. Buffer:{' '}
-        <a href={SOURCE('src/net/interpolation.ts')}>src/net/interpolation.ts</a>, the same file the
-        live room above runs on.
-      </p>
+        <p>
+          The method is called snapshot interpolation, and it is in{' '}
+          <a href={SOURCE('src/net/interpolation.ts')}>src/net/interpolation.ts</a>. The walk is{' '}
+          <a href={SOURCE('src/data/packet-trace.json')}>src/data/packet-trace.json</a>, recorded{' '}
+          {packetTrace.recordedAt}. The full-room figures are in{' '}
+          <a href={SOURCE('spike/RESULTS.md')}>spike/RESULTS.md</a>.
+        </p>
+      </More>
     </Band>
   )
 }

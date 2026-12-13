@@ -2,10 +2,12 @@ import { useCallback, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import type { Group } from 'three'
 import { Avatar } from './Avatar'
+import { NameTag } from './NameTag'
 import { useKeyboard } from './useKeyboard'
 import { localPose } from '../net/motion'
 import { clampPosition } from '../net/protocol'
 import { lerpAngle } from '../net/interpolation'
+import { useRoomStore } from '../state/useRoomStore'
 
 const SPEED = 4.2 // world units per second
 const TURN_RATE = 12 // how fast the avatar swings round to face travel
@@ -68,6 +70,7 @@ export function LocalPlayer({
     }
 
     if (dx !== 0 || dz !== 0) {
+      useRoomStore.getState().markTried('moved')
       g.position.x = clampPosition(g.position.x + dx * SPEED * delta)
       g.position.z = clampPosition(g.position.z + dz * SPEED * delta)
       // Face where you are going. atan2(x, z) because forward is +Z.
@@ -86,6 +89,7 @@ export function LocalPlayer({
   return (
     <group ref={group}>
       <Avatar colour={colour} />
+      <NameTag>You</NameTag>
       {/* A ring so you can always find yourself in a crowd. */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]}>
         <ringGeometry args={[0.62, 0.76, 28]} />

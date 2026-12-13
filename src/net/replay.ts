@@ -12,8 +12,7 @@ import trace from '../data/packet-trace.json'
  * channel, and it feeds that recording into the same SnapshotBuffer the live
  * room uses. Nothing here reimplements the thing it is demonstrating.
  *
- * Extra delay and packet loss are added on top of the recording rather than
- * baked into it, because they are the two variables worth dragging. The
+ * Packet loss is added on top of the recording rather than baked into it. The
  * recording itself was clean: two clients on an idle channel lost nothing at
  * all. Loss showed up in the spike only under the aggregate load of eight
  * clients, at 9.2 per cent, which is where the slider's default sits.
@@ -69,7 +68,7 @@ function isDropped(seq: number, lossPct: number): boolean {
   return (Math.imul(seq + 1, 2654435761) >>> 8) % 100 < lossPct
 }
 
-export type ReplayOptions = { extraDelayMs: number; lossPct: number }
+export type ReplayOptions = { lossPct: number }
 
 export type ReplayStats = {
   /** Packets offered by the recording since the replay started. */
@@ -133,7 +132,7 @@ export class Replay {
     while (budget-- > 0) {
       const packet = packets[this.cursor]
       if (!packet) break
-      const due = this.lapOffsetMs + packet.t + options.extraDelayMs
+      const due = this.lapOffsetMs + packet.t
       if (due > elapsed) break
 
       this.cursor++

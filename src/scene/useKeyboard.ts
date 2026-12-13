@@ -14,6 +14,23 @@ const KEYS: Record<string, 'up' | 'down' | 'left' | 'right'> = {
 export type Held = { up: boolean; down: boolean; left: boolean; right: boolean }
 
 /**
+ * Whether a key press is meant for the room.
+ *
+ * The listener is on the window so nobody has to click the canvas first, which
+ * means it also hears keys meant for everything else. Taking those broke three
+ * things: arrow keys on the sliders, arrow keys for scrolling once the room was
+ * off screen, and browser shortcuts such as Ctrl+D.
+ */
+function wanted(e: KeyboardEvent): boolean {
+  if (e.ctrlKey || e.metaKey || e.altKey) return false
+  if (e.target instanceof Element && e.target.closest('input, textarea, select, pre, [tabindex="0"]')) {
+    return false
+  }
+  const stage = document.querySelector('.stage-canvas')?.getBoundingClientRect()
+  return Boolean(stage && stage.bottom > 0 && stage.top < window.innerHeight)
+}
+
+/**
  * Held keys in a ref, not in state. A keydown that re-rendered the tree would
  * be a re-render on every keypress for something only useFrame ever reads.
  *
@@ -32,7 +49,10 @@ export function useKeyboard(onInput?: () => void) {
     }
 
     const down = (e: KeyboardEvent) => {
-      if (e.repeat) return
+      if (!wanted(e)) return
+      // Repeats count. They stop a held arrow scrolling the page out from under
+      // somebody who is walking, and they are all there is to go on when the key
+      // went down before the room had finished loading.
       if (set(e.code, true)) {
         e.preventDefault()
         onInput?.()

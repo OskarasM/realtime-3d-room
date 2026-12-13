@@ -4,7 +4,7 @@ const url = import.meta.env.VITE_SUPABASE_URL
 // New projects call this the publishable key (sb_publishable_...). Older ones
 // call the same key the anon key (eyJ...). Both work, so accept either name.
 const key =
-  import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? import.meta.env.VITE_SUPABASE_ANON_KEY
+  import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || import.meta.env.VITE_SUPABASE_ANON_KEY
 
 export const isConfigured = Boolean(url && key)
 
@@ -17,7 +17,7 @@ export const configError = isConfigured
   ? null
   : 'Set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY in .env, then restart the dev server. See .env.example.'
 
-export const supabase = createClient(url ?? 'http://localhost', key ?? 'missing', {
+export const supabase = createClient(url || 'http://localhost', key || 'missing', {
   auth: {
     persistSession: true,
     autoRefreshToken: true,

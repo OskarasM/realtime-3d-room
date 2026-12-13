@@ -12,7 +12,15 @@ import { expect, test, type Page } from '@playwright/test'
  * asserting something it cannot show.
  */
 
-const SECTIONS = ['pipeline', 'presence', 'interpolation', 'policy', 'run', 'limits'] as const
+const SECTIONS = [
+  'pipeline',
+  'interpolation',
+  'presence',
+  'policy',
+  'run',
+  'limits',
+  'author',
+] as const
 
 test('@smoke the page loads and every section is present with or without a connection', async ({
   page,
@@ -23,7 +31,7 @@ test('@smoke the page loads and every section is present with or without a conne
   const response = await page.goto('/')
   expect(response?.ok()).toBe(true)
 
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('120')
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('3D room with other people')
 
   for (const id of SECTIONS) {
     await expect(page.locator(`#${id}`)).toBeVisible()
@@ -45,7 +53,7 @@ test('the stage shows the room, or says why it cannot', async ({ page }) => {
   await settleStage(page)
 
   const canvas = page.locator('.stage-canvas canvas')
-  const refused = page.getByRole('heading', { name: /will not give up a WebGL context/i })
+  const refused = page.getByRole('heading', { name: /cannot draw the 3D room/i })
 
   if (await canvas.count()) {
     await expect(canvas).toBeVisible()
@@ -145,7 +153,8 @@ test('the social preview metadata is present and absolute', async ({ page }) => 
   const content = async (selector: string) =>
     page.locator(selector).first().getAttribute('content')
 
-  expect(await content('meta[property="og:title"]')).toContain('realtime-3d-room')
+  expect(await content('meta[property="og:title"]')).toContain('3D room')
+  expect(await content('meta[name="description"]')).toContain('Oskaras Margevicius')
   expect(await content('meta[property="og:description"]')).toBeTruthy()
   expect(await content('meta[property="og:image"]')).toMatch(/^https:\/\/.+\/og\.png$/)
   expect(await content('meta[name="twitter:card"]')).toBe('summary_large_image')
@@ -161,7 +170,7 @@ test('pinch zoom is not blocked', async ({ page }) => {
   expect(viewport).not.toMatch(/maximum-scale/)
 })
 
-for (const width of [375, 768, 1024, 1440]) {
+for (const width of [375, 390, 768, 1024, 1440]) {
   test(`nothing overflows the page horizontally at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
     await page.goto('/')
@@ -213,7 +222,7 @@ test('the presence replay plays the recorded probe to scale', async ({ page }) =
   await expect(page.locator('#presence .probe-row:not(.is-failed)')).toHaveCount(5)
   await expect(page.locator('#presence .probe-row.is-failed')).toHaveCount(7)
 
-  await page.getByRole('button', { name: /replay the probe/i }).click()
+  await page.getByRole('button', { name: /replay the test/i }).click()
   await expect(page.locator('#presence .probe-row.is-pending').first()).toBeVisible()
 })
 
@@ -227,17 +236,20 @@ test('both interpolation panes are driven by the same replay and actually move',
   await expect(marker).toBeVisible()
 
   const at = () => marker.getAttribute('transform')
+  // Waited for rather than timed: the recording stands still for its first
+  // second and a half, and a machine drawing slowly plays it slowly.
   const first = await at()
-  await page.waitForTimeout(2500)
-  expect(await at()).not.toBe(first)
+  await expect.poll(at, { timeout: 10_000 }).not.toBe(first)
 
   // The raw pane leads the smoothed one, because one draws the newest packet
   // and the other draws the position 120 ms before it.
-  const transforms = await page.locator('#interpolation .pane-marker').evaluateAll((nodes) =>
-    nodes.map((node) => node.getAttribute('transform')),
-  )
-  expect(transforms).toHaveLength(2)
-  expect(transforms[0]).not.toBe(transforms[1])
+  await expect(page.locator('#interpolation .pane-marker')).toHaveCount(2)
+  const apart = () =>
+    page.locator('#interpolation .pane-marker').evaluateAll((nodes) => {
+      const [raw, smooth] = nodes.map((node) => node.getAttribute('transform'))
+      return raw !== smooth
+    })
+  await expect.poll(apart).toBe(true)
 })
 
 test('the two policy attacks are offered and answered on the page', async ({ page }) => {
@@ -245,22 +257,24 @@ test('the two policy attacks are offered and answered on the page', async ({ pag
 
   const responses = page.locator('#policy .response')
   await expect(responses).toHaveCount(2)
-  await expect(responses.first()).toContainText('Nothing sent yet')
+  await expect(responses.first()).toContainText('Not run yet')
 
-  await expect(page.getByRole('button', { name: /try the insert/i })).toBeEnabled()
-  await expect(page.getByRole('button', { name: /try the update/i })).toBeEnabled()
+  await expect(page.getByRole('button', { name: /forge a signature/i })).toBeEnabled()
+  await expect(page.getByRole('button', { name: /rename everybody/i })).toBeEnabled()
 })
 
-/* The controls used to be a sentence under the canvas, which is the one place
-   nobody looks while deciding whether the black rectangle above it does
-   anything. */
-test('the room says how to use it, on the room', async ({ page }) => {
+test('the first screen says what to do in the room', async ({ page }) => {
   await page.goto('/')
 
-  const strip = page.locator('.controls-strip')
-  await expect(strip).toBeVisible()
-  await expect(strip.getByText('W', { exact: true })).toBeVisible()
-  await expect(strip.getByRole('button', { name: /open a second window/i })).toBeVisible()
+  await settleStage(page)
+  const steps = page.locator('.try-it')
+  if (await page.locator('.stage-canvas canvas').count()) {
+    await expect(steps.getByText('W', { exact: true })).toBeVisible()
+    await expect(steps.getByRole('button', { name: /smoothing/i })).toBeInViewport()
+  } else {
+    // Instructions for a room that is not there would be worse than none.
+    await expect(steps).toHaveCount(0)
+  }
 
   await expectOneLeftEdge(page)
 })
@@ -284,14 +298,14 @@ async function settleStage(page: Page) {
   await Promise.race([
     page.locator('.stage-canvas canvas').first().waitFor({ state: 'attached', timeout: 15_000 }),
     page
-      .getByRole('heading', { name: /will not give up a WebGL context/i })
+      .getByRole('heading', { name: /cannot draw the 3D room/i })
       .waitFor({ state: 'attached', timeout: 15_000 }),
   ]).catch(() => {})
 }
 
 async function expectOneLeftEdge(page: Page) {
   const edges = await page.evaluate(() =>
-    ['.site-header', '.hud', '.controls-strip', '.hero h1'].map(
+    ['.site-header', '.hud', '.hero h1'].map(
       (selector) => Math.round(document.querySelector(selector)!.getBoundingClientRect().left),
     ),
   )
@@ -320,7 +334,7 @@ test('the stage still lines up when WebGL is refused', async ({ page }) => {
   await page.goto('/')
   await page.evaluate(() => document.fonts.ready)
 
-  await expect(page.getByRole('heading', { name: /will not give up a WebGL context/i })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /cannot draw the 3D room/i })).toBeVisible()
   await expect(page.locator('.stage-canvas canvas')).toHaveCount(0)
   await expectOneLeftEdge(page)
 })
@@ -343,14 +357,109 @@ test('the stage fits the viewport and the readout is not clipped', async ({ page
   expect(fits.hudClipped, 'the readout is cut off').toBe(false)
 })
 
-test('the page ends on a call to action', async ({ page }) => {
+test('the page says who built it and how to reach them', async ({ page }) => {
   await page.goto('/')
-  const cta = page.locator('.cta')
-  await expect(cta.getByRole('heading', { level: 2 })).toBeVisible()
-  await expect(cta.getByRole('link', { name: /read the full guide/i })).toHaveAttribute(
+  const author = page.locator('#author')
+  await expect(author.getByRole('heading', { level: 2 })).toHaveText('Built by Oskaras Margevicius')
+  await expect(author.getByRole('link', { name: 'LinkedIn' })).toHaveAttribute(
     'href',
-    /github\.com/,
+    'https://www.linkedin.com/in/oskaras-margevicius/',
   )
+  await expect(author.getByRole('link', { name: 'GitHub' })).toHaveAttribute(
+    'href',
+    'https://github.com/OskarasM',
+  )
+})
+
+test('no text is set smaller than 13px', async ({ page }) => {
+  await page.goto('/')
+  await page.evaluate(() => document.querySelectorAll('details').forEach((d) => (d.open = true)))
+
+  const small = await page.evaluate(() =>
+    [...document.querySelectorAll('body *')]
+      .filter((el) => [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent?.trim()))
+      .filter((el) => parseFloat(getComputedStyle(el).fontSize) < 13)
+      .map((el) => `${el.tagName}.${el.className}: ${getComputedStyle(el).fontSize}`),
+  )
+  expect(small).toEqual([])
+})
+
+/** The room hears keys on the window, so it has to leave alone the ones that
+ *  are meant for something else. */
+test('arrow keys still work on the slider and for scrolling', async ({ page }) => {
+  await page.goto('/')
+  await settleStage(page)
+
+  const slider = page.getByRole('slider', { name: /lost updates/i })
+  await slider.scrollIntoViewIfNeeded()
+  const before = Number(await slider.inputValue())
+  await slider.focus()
+  await slider.press('ArrowRight')
+  expect(Number(await slider.inputValue())).toBe(before + 1)
+
+  await slider.blur()
+  const scrolled = await page.evaluate(() => window.scrollY)
+  await page.keyboard.press('ArrowDown')
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(scrolled)
+})
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
+  test.skip(({ browserName }) => browserName === 'firefox', 'Firefox does not emulate a phone.')
+
+  test('the instructions are for a finger', async ({ browser, baseURL }) => {
+    const context = await browser.newContext({
+      baseURL,
+      viewport: { width: 390, height: 844 },
+      isMobile: true,
+      hasTouch: true,
+    })
+    const page = await context.newPage()
+    await page.goto('/')
+    await settleStage(page)
+    const steps = page.locator('.try-it')
+    await expect(steps).toContainText('Tap the floor')
+    await expect(steps.locator('kbd')).toHaveCount(0)
+    await expect(steps.getByRole('button', { name: /second window/i })).toHaveCount(0)
+
+    // Tapping the floor walks there.
+    await expect(page.locator('.name-tag', { hasText: 'You' })).toBeVisible({ timeout: 15_000 })
+    const box = (await page.locator('.stage-canvas canvas').boundingBox())!
+    await page.touchscreen.tap(box.x + box.width * 0.6, box.y + box.height * 0.6)
+    await expect(steps.locator('.step').first()).toHaveClass(/is-done/)
+
+    // The room fills the width of a phone, so it must let the page past it.
+    const touchAction = await page
+      .locator('.stage-canvas canvas')
+      .evaluate((canvas) => [canvas, canvas.parentElement!, canvas.closest('.stage-gl')!].map(
+        (el) => getComputedStyle(el).touchAction,
+      ))
+    expect(touchAction).toEqual(['pan-y', 'pan-y', 'pan-y'])
+    await context.close()
+  })
+})
+
+test.describe('with reduced motion', () => {
+  test.use({ contextOptions: { reducedMotion: 'reduce' } })
+
+  test('nothing moves until it is asked to', async ({ page }) => {
+    await page.goto('/')
+    await settleStage(page)
+
+    // Drawn, but holding still.
+    const marker = page.locator('#interpolation .pane-marker').first()
+    await expect(marker).toBeVisible()
+    const at = await marker.getAttribute('transform')
+    await page.waitForTimeout(2500)
+    expect(await marker.getAttribute('transform')).toBe(at)
+
+    await page.locator('#interpolation').getByRole('button', { name: 'Play' }).click()
+    await expect.poll(() => marker.getAttribute('transform')).not.toBe(at)
+
+    if (await page.locator('.stage-canvas canvas').count()) {
+      await expect(page.getByRole('button', { name: 'Play recording' })).toBeVisible()
+    }
+  })
 })
 
 test('the footer links to both sibling projects', async ({ page }) => {

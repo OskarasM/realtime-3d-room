@@ -15,10 +15,11 @@ npx playwright install chromium firefox webkit
 npm run test:browser
 ```
 
-The browser tests deliberately run with no Supabase connection, because that is
-the state the deployed site is in whenever the free project is paused or the
-room is empty. A test that needs a live room is testing something the site
-cannot promise.
+The browser tests never touch a real project, whatever is in your `.env`.
+`tests/site.spec.ts` runs with no Supabase connection, because that is the state
+the deployed site is in whenever the free project is paused. `tests/room.spec.ts`
+checks what happens between people, against the stand-in in
+`tests/fake-supabase.ts`.
 
 ## The measurement rule
 
