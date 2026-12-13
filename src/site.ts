@@ -18,12 +18,21 @@ export const NAV = [
   { href: '#interpolation', label: 'Smoothing' },
   { href: '#policy', label: 'Security' },
   { href: '#run', label: 'Run it' },
-  { href: '#author', label: 'About' },
+  { href: '#author', label: 'Author' },
 ] as const
 
-export const SIBLING_SITES = [
-  { href: 'https://three-dispose-guard.vercel.app', label: 'three-dispose-guard' },
-  { href: 'https://scene-narrator-demo.vercel.app', label: 'scene-narrator' },
+/** The other two projects, each with what it does in one sentence. */
+export const RELATED = [
+  {
+    href: 'https://scene-narrator-demo.vercel.app',
+    label: 'scene-narrator',
+    about: 'Describes moving 3D scenes in sentences a screen reader can read out.',
+  },
+  {
+    href: 'https://three-dispose-guard.vercel.app',
+    label: 'three-dispose-guard',
+    about: 'Frees graphics memory without deleting models still in use.',
+  },
 ] as const
 
 /**

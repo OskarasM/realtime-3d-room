@@ -1,5 +1,5 @@
 import { useRoom } from './net/useRoom'
-import { SiteFooter } from './chrome'
+import { AuthorBlock, SiteFooter } from './chrome'
 import { Stage } from './sections/Stage'
 import { Pipeline } from './sections/Pipeline'
 import { Presence } from './sections/Presence'
@@ -7,8 +7,7 @@ import { Interpolation } from './sections/Interpolation'
 import { Policy } from './sections/Policy'
 import { Run } from './sections/Run'
 import { Limits } from './sections/Limits'
-import { Author } from './sections/Author'
-import { BRAND, SIBLING_SITES } from './site'
+import { AUTHOR, BRAND, RELATED, REPO_URL } from './site'
 
 /**
  * The page, in the order somebody meets it.
@@ -32,13 +31,17 @@ export default function App() {
         <Policy />
         <Run />
         <Limits />
-        <Author />
+        <AuthorBlock
+          author={AUTHOR}
+          project="I measured what the live service could carry, then built this room around those limits."
+          sourceUrl={REPO_URL}
+        />
       </main>
 
       <SiteFooter
         name={BRAND}
-        blurb="A shared 3D room by Oskaras Margevicius."
-        links={SIBLING_SITES}
+        blurb="A shared 3D room in your browser. MIT licensed."
+        related={RELATED}
       />
     </>
   )

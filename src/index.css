@@ -7,26 +7,6 @@
  * Loaded after chrome.css so this file can override it.
  */
 
-/* Text sizes. tokens.css and chrome.css set the chrome face at 10 to 12px, and
-   both are shared with two sibling sites, so the floor is raised here instead.
-   Nothing on this page is smaller than 13px. */
-:root {
-  --step--1: 13px;
-  --step-0: 15px;
-  --pad-section: clamp(56px, 6vw, 88px);
-}
-
-.section-number,
-.copy-button,
-.code-header,
-.button,
-.site-header nav a,
-.header-link,
-.footer-links a,
-.site-footer {
-  font-size: var(--step--1);
-}
-
 *,
 *::before,
 *::after {
@@ -88,13 +68,6 @@ p a:hover {
 
 summary {
   cursor: pointer;
-}
-
-/* One focus treatment, everywhere, and it is never removed. Two pixels of
-   accent at four pixels of offset clears every surface on the page. */
-:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 4px;
 }
 
 canvas {
@@ -448,7 +421,7 @@ h3 {
 .hero {
   display: grid;
   gap: 12px;
-  padding-block: 24px 26px;
+  padding-block: 32px 28px;
 }
 
 .hero h1 {
@@ -460,6 +433,7 @@ h3 {
   color: var(--muted);
   font-size: 17px;
   line-height: 1.55;
+  text-wrap: pretty;
 }
 
 .voice {
@@ -471,7 +445,7 @@ h3 {
 .try-it {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  row-gap: 8px;
+  gap: 8px 48px;
 }
 
 /* Heading, sentence and control share rows across the three steps, so they line
@@ -481,18 +455,17 @@ h3 {
   grid-row: span 3;
   grid-template-rows: subgrid;
   grid-template-columns: 28px minmax(0, 1fr);
+  position: relative;
   column-gap: var(--gutter);
-  padding: 18px 24px 20px;
+  padding-block: 20px 24px;
+}
+
+/* In the middle of the gap, so every step has the same width of its own. */
+.step + .step::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 -24px;
   border-left: 1px solid var(--line);
-}
-
-.step:first-child {
-  padding-left: 0;
-  border-left: 0;
-}
-
-.step:last-child {
-  padding-right: 0;
 }
 
 .step-mark {
@@ -581,8 +554,8 @@ h3 {
    room does. */
 @media (max-height: 800px) and (min-width: 769px) {
   .hero {
-    gap: 6px;
-    padding-block: 14px 16px;
+    gap: 8px;
+    padding-block: 22px 20px;
   }
 
   .hero h1 {
@@ -590,7 +563,7 @@ h3 {
   }
 
   .step {
-    padding-block: 12px 14px;
+    padding-block: 14px 18px;
   }
 }
 
@@ -639,10 +612,17 @@ h3 {
   background: var(--line);
 }
 
-.band .section-heading {
+.section-heading {
+  display: grid;
   grid-template-columns: minmax(0, 1.1fr) minmax(280px, 0.9fr);
   gap: 60px;
+  align-items: end;
   margin-bottom: 46px;
+}
+
+.section-heading > p {
+  color: var(--muted);
+  line-height: 1.65;
 }
 
 .band h2 {
@@ -1232,23 +1212,8 @@ h3 {
   overflow-wrap: anywhere;
 }
 
-.quickstart-code {
-  min-width: 0;
-  border: 1px solid var(--line);
-  background: var(--panel);
-}
-
-.quickstart-code pre {
-  margin: 0;
-  padding: var(--pad-panel);
-  overflow-x: auto;
-}
-
 .quickstart-code code {
-  font-size: var(--step-0);
-  line-height: 1.7;
   color: var(--muted);
-  white-space: pre;
 }
 
 /* --------------------------------------------------------------------------
@@ -1259,18 +1224,6 @@ h3 {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--gutter);
-}
-
-.install-command code {
-  min-width: 0;
-  flex: 1 1 auto;
-  display: flex;
-  align-items: center;
-  padding: 0 var(--pad-panel);
-  overflow-x: auto;
-  color: var(--ink);
-  font-size: var(--step-0);
-  white-space: nowrap;
 }
 
 /* --------------------------------------------------------------------------
@@ -1307,10 +1260,14 @@ h3 {
 .author {
   width: var(--container);
   margin-inline: auto;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 60px;
   padding-block: var(--pad-section);
+}
+
+.author-shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 28px 60px;
 }
 
 .author h2 {
@@ -1325,41 +1282,10 @@ h3 {
   font-size: 17px;
 }
 
-.author-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--gutter);
-  margin-top: 26px;
-}
-
-.author dl {
-  border-top: 1px solid var(--line);
-}
-
-.author dl > div {
-  display: grid;
-  grid-template-columns: 130px minmax(0, 1fr);
-  gap: var(--gutter);
-  padding-block: 14px;
-  border-bottom: 1px solid var(--line);
-}
-
-.author dt {
-  font-weight: 600;
-}
-
-.author dd {
-  color: var(--muted);
-}
-
-/* --------------------------------------------------------------------------
-   Footer
-   -------------------------------------------------------------------------- */
-
-.site-footer {
-  width: var(--container);
-  margin-inline: auto;
-  border-top: 1px solid var(--line);
+.author-links li:first-child .button {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
 }
 
 /* --------------------------------------------------------------------------
@@ -1386,18 +1312,19 @@ h3 {
     gap: 14px;
   }
 
-  .author,
-  .band .section-heading {
+  .author-shell,
+  .section-heading {
     grid-template-columns: minmax(0, 1fr);
     gap: 14px;
   }
 
-  .author {
-    gap: 36px;
+  .author-shell {
+    gap: 28px;
   }
 
-  .step {
-    padding-inline: 16px;
+  /* Small enough for the longest of the three to keep to one line. */
+  .step h2 {
+    font-size: 17px;
   }
 }
 
@@ -1418,14 +1345,20 @@ h3 {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .step,
-  .step:first-child {
+  .try-it {
+    row-gap: 0;
+  }
+
+  .step {
     grid-template-rows: none;
     grid-row: auto;
     row-gap: 8px;
-    padding: 16px 0;
-    border-left: 0;
+    padding-block: 16px;
     border-bottom: 1px solid var(--line);
+  }
+
+  .step + .step::before {
+    display: none;
   }
 
   .step:last-child {
@@ -1435,25 +1368,15 @@ h3 {
 
 @media (max-width: 768px) {
   :root {
-    --container: min(1180px, 100% - 32px);
     --axis-inset: 108px;
   }
 
-  .site-header {
-    grid-template-columns: 1fr auto;
-    gap: 0 var(--gutter);
-    padding-block: 6px 2px;
-  }
-
-  .site-header nav {
-    order: 3;
-    grid-column: 1 / -1;
-    flex-wrap: wrap;
-    gap: 0 18px;
-  }
-
   .hero {
-    padding-block: 16px;
+    padding-block: 18px;
+  }
+
+  .hero h1 {
+    font-size: clamp(26px, 7.8vw, 36px);
   }
 
   .hero p {
@@ -1530,17 +1453,6 @@ h3 {
     grid-template-columns: 38px 74px minmax(0, 1fr) 52px;
     gap: 8px;
   }
-
-  .author dl > div {
-    grid-template-columns: 104px minmax(0, 1fr);
-  }
-
-  .site-footer {
-    grid-template-columns: minmax(0, 1fr);
-    justify-items: start;
-    gap: var(--gutter);
-    padding-block: 30px;
-  }
 }
 
 @media (max-width: 640px) {
@@ -1613,11 +1525,5 @@ h3 {
 
   .finding:last-child {
     border-bottom: 0;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
   }
 }

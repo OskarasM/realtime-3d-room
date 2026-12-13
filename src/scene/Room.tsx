@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { Group, Mesh } from 'three'
+import { MOUSE, type Group, type Mesh } from 'three'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import { Floor } from './Floor'
@@ -11,7 +11,8 @@ import { useOccupants, useRecordedCompany, useRoomStore } from '../state/useRoom
 
 const CAMERA_Y = 7.4
 const CAMERA_Z = 9.4
-const LOOK_AT_Y = 0.6
+/** Lower on a desktop, which lifts the room clear of the line under it. */
+const LOOK_AT_Y = TOUCH ? 0.6 : -0.1
 /** The angle those three put the camera at, measured down from straight above. */
 const TILT = Math.atan2(CAMERA_Z, CAMERA_Y - LOOK_AT_Y)
 
@@ -77,6 +78,9 @@ export function Room({ frameloop = 'always' }: { frameloop?: 'always' | 'never' 
       <OrbitControls
         target={[0, LOOK_AT_Y, 0]}
         enablePan={false}
+        // Looking around is on the right button only. With both on the left, a
+        // click that moved a little turned the view when it was meant to walk.
+        mouseButtons={{ RIGHT: MOUSE.ROTATE }}
         // Off, because the room is as wide as the page. Scrolling with the
         // pointer over it zoomed the camera instead of moving down the page.
         enableZoom={false}

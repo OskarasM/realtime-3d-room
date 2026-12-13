@@ -469,6 +469,56 @@ test.describe('on a phone', () => {
 test.describe('with reduced motion', () => {
   test.use({ contextOptions: { reducedMotion: 'reduce' } })
 
+  // Here because the recorded visitor stands still, so its name only moves on
+  // the screen when the view does.
+  test('the right button turns the view and the left one only walks', async ({ page }) => {
+    await page.goto('/')
+    await settleStage(page)
+    const canvas = page.locator('.stage-canvas canvas')
+    test.skip((await canvas.count()) === 0, 'No WebGL here, so there is nowhere to walk.')
+
+    const recorded = page.locator('.name-tag', { hasText: 'Recording' })
+    const moved = page.locator('.step').first()
+    await expect(recorded).toBeVisible({ timeout: 15_000 })
+    const at = async () => {
+      const box = (await recorded.boundingBox())!
+      return [Math.round(box.x), Math.round(box.y)]
+    }
+    const settled = async () => {
+      let last = await at()
+      await expect
+        .poll(async () => {
+          const now = await at()
+          const still = now.join() === last.join()
+          last = now
+          return still
+        }, { intervals: [400] })
+        .toBe(true)
+      return last
+    }
+    const drag = async (button: 'left' | 'right') => {
+      const box = (await canvas.boundingBox())!
+      const [x, y] = [box.x + box.width * 0.5, box.y + box.height * 0.75]
+      await page.mouse.move(x, y)
+      await page.mouse.down({ button })
+      await page.mouse.move(x + 120, y, { steps: 6 })
+      await page.mouse.up({ button })
+    }
+
+    const before = await settled()
+    await drag('left')
+    await expect(moved).toHaveClass(/is-done/)
+    expect(await settled()).toEqual(before)
+
+    await page.reload()
+    await expect(recorded).toBeVisible({ timeout: 15_000 })
+    const start = await settled()
+    await drag('right')
+    await expect.poll(at).not.toEqual(start)
+    await settled()
+    await expect(moved).not.toHaveClass(/is-done/)
+  })
+
   test('nothing moves until it is asked to', async ({ page }) => {
     await page.goto('/')
     await settleStage(page)
@@ -501,4 +551,96 @@ test('the footer links to both sibling projects', async ({ page }) => {
     'href',
     /scene-narrator/,
   )
+})
+
+/** The three tests below are the same in all three repositories, like the parts
+ *  they cover. */
+test('a narrow screen keeps the section links behind a Menu button', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  const button = page.getByRole('button', { name: 'Menu' })
+  const menu = page.locator('#site-menu')
+  const first = menu.getByRole('link').first()
+  const top = () => page.locator('h1').evaluate((node) => node.getBoundingClientRect().top)
+
+  await expect(button).toHaveAttribute('aria-expanded', 'false')
+  await expect(menu).toBeHidden()
+
+  // It opens over the page, so nothing underneath moves.
+  const before = await top()
+  await button.focus()
+  await page.keyboard.press('Enter')
+  await expect(button).toHaveAttribute('aria-expanded', 'true')
+  await expect(first).toBeVisible()
+  expect(await top()).toBe(before)
+  expect((await first.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+
+  // Nothing on the page is drawn over it.
+  const covered = await menu.evaluate((nav) =>
+    [...nav.querySelectorAll('a')].filter((link) => {
+      const box = link.getBoundingClientRect()
+      const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)
+      return hit !== link
+    }).length,
+  )
+  expect(covered).toBe(0)
+
+  await page.keyboard.press('Escape')
+  await expect(menu).toBeHidden()
+  await expect(button).toBeFocused()
+
+  // A press elsewhere, and the keyboard moving on, both close it.
+  await button.click()
+  await expect(menu).toBeVisible()
+  await page.mouse.click(5, 800)
+  await expect(menu).toBeHidden()
+  await button.click()
+  await page.locator('.header-link').focus()
+  await expect(menu).toBeVisible()
+  await page.locator('.skip-link').focus()
+  await expect(menu).toBeHidden()
+
+  // Choosing a section goes there.
+  await button.click()
+  const target = await first.getAttribute('href')
+  await first.click()
+  await expect(menu).toBeHidden()
+  await expect(page.locator(target!)).toBeInViewport()
+
+  // And on a wide screen the links are simply there.
+  await page.setViewportSize({ width: 1024, height: 768 })
+  await expect(button).toBeHidden()
+  await expect(first).toBeVisible()
+})
+
+test('the author block has the same links, and the footer says what the other projects do', async ({
+  page,
+}) => {
+  await page.goto('/')
+  const links = page.locator('#author .author-links a')
+  expect(await links.evaluateAll((all) => all.map((a) => a.getAttribute('href')))).toEqual([
+    'https://www.linkedin.com/in/oskaras-margevicius/',
+    'https://github.com/OskarasM',
+    'https://github.com/OskarasM/realtime-3d-room',
+  ])
+
+  const related = page.getByRole('navigation', { name: 'Related projects' }).getByRole('listitem')
+  await expect(related).toHaveText([
+    'scene-narratorDescribes moving 3D scenes in sentences a screen reader can read out.',
+    'three-dispose-guardFrees graphics memory without deleting models still in use.',
+  ])
+})
+
+test('a code block can be reached and scrolled from the keyboard', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  await page.evaluate(() => document.querySelectorAll('details').forEach((d) => (d.open = true)))
+  const code = page.locator('.quickstart-code pre').first()
+  await expect(code).toHaveAttribute('tabindex', '0')
+  await expect(code).toHaveAttribute('aria-label', /scrollable$/)
+  await code.focus()
+  await expect(code).toBeFocused()
+  await expect(code).toHaveCSS('outline-style', 'solid')
+  await page.keyboard.press('ArrowRight')
+  await expect.poll(() => code.evaluate((node) => node.scrollLeft)).toBeGreaterThan(0)
 })
