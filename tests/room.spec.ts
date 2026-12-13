@@ -38,14 +38,25 @@ test('a second window in the same browser is a second person', async ({ page, co
  * themselves there and run in the other two.
  */
 async function needsTheRoom(page: Page) {
+  test.skip(!(await drawsTheRoom(page)), 'No WebGL here, so there is nobody to move.')
+}
+
+/**
+ * Whether this browser drew the room. Without WebGL one card takes the place of
+ * the three steps and of every other notice, so the tests that read those ask
+ * first, and still check who is in the room either way.
+ */
+async function drawsTheRoom(page: Page) {
   const refused = page.getByRole('heading', { name: /cannot draw the 3D room/i })
   const canvas = page.locator('.stage-canvas canvas')
   await expect(canvas.or(refused).first()).toBeVisible({ timeout: 15_000 })
-  test.skip((await refused.count()) > 0, 'No WebGL here, so there is nobody to move.')
+  return (await refused.count()) === 0
 }
 
 const step = (page: Page, name: RegExp) =>
   page.locator('.step').filter({ has: page.getByRole('heading', { name }) })
+
+const me = (page: Page) => page.locator('.hud .roster-tag', { hasText: 'you' })
 
 const recorded = (page: Page) => page.locator('.roster').getByText('Recorded visitor')
 
@@ -142,10 +153,14 @@ test('the ninth person waits, and gets in when somebody leaves', async ({ page, 
   // The same browser, so this also shows that windows count towards the cap.
   const ninth = await context.newPage()
   await ninth.goto('/')
-  await expect(ninth.getByRole('heading', { name: 'The room is full' })).toBeVisible()
+  if (await drawsTheRoom(ninth)) {
+    await expect(ninth.getByRole('heading', { name: 'The room is full' })).toBeVisible()
+  }
   await expect(headcount(ninth)).toHaveText('8 of 8')
+  await expect(me(ninth)).toHaveCount(0)
 
   await page.close()
+  await expect(me(ninth)).toBeVisible()
   await expect(ninth.getByRole('heading', { name: 'The room is full' })).toHaveCount(0)
   await expect(headcount(ninth)).toHaveText('8 of 8')
 })
@@ -155,13 +170,14 @@ test('the recorded visitor is company when alone and never counted', async ({ pa
   await page.goto('/')
   await expect(recorded(page)).toBeVisible()
   await expect(headcount(page)).toHaveText('1 of 8')
-  await expect(step(page, /someone else/i)).toContainText('Nobody else is here')
+  const drawn = await drawsTheRoom(page)
+  if (drawn) await expect(step(page, /someone else/i)).toContainText('Nobody else is here')
 
   const second = await context.newPage()
   await second.goto('/')
   await expect(headcount(page)).toHaveText('2 of 8')
   await expect(recorded(page)).toHaveCount(0)
-  await expect(step(page, /someone else/i)).toContainText('One other person is here')
+  if (drawn) await expect(step(page, /someone else/i)).toContainText('One other person is here')
 
   await second.close()
   await expect(recorded(page)).toBeVisible()
@@ -172,9 +188,11 @@ test('the recorded visitor takes over when Supabase does not answer', async ({ p
   supabase.down = true
   await page.goto('/')
 
-  await expect(page.getByRole('heading', { name: 'The live room is offline' })).toBeVisible()
+  if (await drawsTheRoom(page)) {
+    await expect(page.getByRole('heading', { name: 'The live room is offline' })).toBeVisible()
+    await expect(step(page, /someone else/i)).toContainText('is a recording')
+  }
   await expect(recorded(page)).toBeVisible()
-  await expect(step(page, /someone else/i)).toContainText('is a recording')
 
   // An attack that never reached a database must not be reported as a defence.
   await page.getByRole('button', { name: 'Forge a signature' }).click()
