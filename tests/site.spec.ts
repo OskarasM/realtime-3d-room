@@ -357,6 +357,33 @@ test('the stage fits the viewport and the readout is not clipped', async ({ page
   expect(fits.hudClipped, 'the readout is cut off').toBe(false)
 })
 
+/** 650px is what a 1366 by 768 laptop has left once the browser takes its share. */
+test('the whole first screen fits a small laptop, with the steps in line', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 650 })
+  await page.goto('/')
+  await page.evaluate(() => document.fonts.ready)
+  await settleStage(page)
+
+  const layout = await page.evaluate(() => {
+    const boxes = (selector: string) =>
+      [...document.querySelectorAll(selector)].map((node) => node.getBoundingClientRect())
+    const spread = (values: number[]) => Math.max(...values) - Math.min(...values)
+    const steps = boxes('.step')
+    return {
+      bottom: document.querySelector('.stage')!.getBoundingClientRect().bottom,
+      steps: steps.length,
+      widths: steps.length ? spread(steps.map((box) => box.width)) : 0,
+      controls: steps.length ? spread(boxes('.step-actions').map((box) => box.top)) : 0,
+    }
+  })
+
+  expect(layout.bottom, 'the stage runs past the fold').toBeLessThanOrEqual(651)
+  if (layout.steps) {
+    expect(layout.widths, 'the steps are not the same width').toBeLessThanOrEqual(1)
+    expect(layout.controls, 'the controls do not line up').toBeLessThanOrEqual(1)
+  }
+})
+
 test('the page says who built it and how to reach them', async ({ page }) => {
   await page.goto('/')
   const author = page.locator('#author')

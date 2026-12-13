@@ -1,5 +1,4 @@
 import { useState, type ReactNode } from 'react'
-import { ArrowIcon } from '../chrome'
 import { useOccupants, useRecordedCompany, useRoomStore, type Status } from '../state/useRoomStore'
 import { RENDER_DELAY_MS, TICK_HZ } from '../net/protocol'
 import { TOUCH } from './touch'
@@ -29,10 +28,12 @@ export function TryIt() {
         {TOUCH ? (
           <p>Tap the floor and you walk there. Swipe sideways to look around.</p>
         ) : (
-          <p>
-            Press <Key>W</Key> <Key>A</Key> <Key>S</Key> <Key>D</Key> or the arrow keys, or click the
-            floor. Drag to look around.
-          </p>
+          <>
+            <p>Click the floor and you walk there. Drag to look around.</p>
+            <p className="step-actions step-keys">
+              <Key>W</Key> <Key>A</Key> <Key>S</Key> <Key>D</Key> or the arrow keys
+            </p>
+          </>
         )}
       </Step>
 
@@ -127,7 +128,7 @@ function SecondWindow() {
 
   return (
     <button className="button is-primary" type="button" onClick={open}>
-      Open a second window <ArrowIcon />
+      Open a second window
     </button>
   )
 }
