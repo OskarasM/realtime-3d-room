@@ -10,10 +10,6 @@ import type { ReactNode } from 'react'
  * one's primary layout axis and repeating unit differ instead. Here the axis
  * runs horizontally, the repeating unit is a tick, and each section is marked
  * with the figure it is about: 5 per 30 s, 120 ms late, 0 rows.
- *
- * The marker sits on the rule rather than above it, which is why this does not
- * use SectionHeading from chrome/index.tsx. It reuses that stylesheet's class
- * names, so the two files stay in step.
  */
 export function Band({
   id,

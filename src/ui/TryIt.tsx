@@ -29,7 +29,7 @@ export function TryIt() {
           <p>Tap the floor and you walk there. Swipe sideways to look around.</p>
         ) : (
           <>
-            <p>Click the floor and you walk there. Drag to look around.</p>
+            <p>Left click to walk. Hold right click to look around.</p>
             <p className="step-actions step-keys">
               <Key>W</Key> <Key>A</Key> <Key>S</Key> <Key>D</Key> or the arrow keys
             </p>
@@ -39,7 +39,7 @@ export function TryIt() {
 
       <Step n={2} title="See someone else move" done={tried.met}>
         <p>
-          {company(status, recorded, others)} {offline ? null : INVITE}
+          {company(status, recorded, others)} {TOUCH && !offline ? INVITE : null}
         </p>
         <div className="step-actions">
           {offline ? null : TOUCH ? <ShareLink /> : <SecondWindow />}
@@ -55,7 +55,7 @@ export function TryIt() {
         <p>
           {smoothing
             ? `Others glide, because you see them ${RENDER_DELAY_MS} ms late.`
-            : `Others jump, because you see only the ${TICK_HZ} positions that arrive each second.`}
+            : `Others jump between the ${TICK_HZ} positions sent each second.`}
         </p>
         <div className="step-actions">
           <button className="toggle" type="button" onClick={toggleSmoothing} aria-pressed={smoothing}>
@@ -68,16 +68,15 @@ export function TryIt() {
   )
 }
 
-const INVITE = TOUCH
-  ? 'Open this page on another device to join yourself.'
-  : 'Open a second window to join yourself.'
+/** Only on a phone. On a desktop the button under the sentence says it. */
+const INVITE = 'Open this page on another device to join yourself.'
 
 /** Who the visitor is looking at, and whether they are real. */
 function company(status: Status, recorded: boolean, others: number): string {
   if (recorded) {
     return status === 'ready'
-      ? 'Nobody else is here, so the blue visitor is a recording.'
-      : 'The live room is not answering, so the blue visitor is a recording.'
+      ? 'Nobody else is here. The blue visitor is a recording.'
+      : 'The room is offline. The blue visitor is a recording.'
   }
   if (status === 'full') return 'The room is full, so you are watching until somebody leaves.'
   if (others === 1) return 'One other person is here with you, live.'

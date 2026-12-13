@@ -1,10 +1,11 @@
 import { Grid } from '@react-three/drei'
 import type { ThreeEvent } from '@react-three/fiber'
 import { ROOM_HALF } from '../net/protocol'
+import { TOUCH } from '../ui/touch'
 
 const WALL_H = 1.6
 const WALL_T = 0.25
-/** Further than this between press and release and it was a drag. */
+/** Further than this between touch and release and it was a swipe. */
 const DRAG_PX = 8
 
 /**
@@ -22,11 +23,13 @@ export function Floor({
   onTap: (x: number, z: number) => void
   onHover: (x: number, z: number, over: boolean) => void
 }) {
-  // A click rather than a press, and only one that stayed put: dragging is how
-  // you look around, and looking around should not send you anywhere.
+  // A finger has one gesture for both jobs, so a swipe looks around and only a
+  // tap that stayed put walks. A mouse has a button for each, so a left click
+  // walks however much the hand moved during it.
   const handle = (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation()
-    if (e.delta > DRAG_PX) return
+    const finger = TOUCH || (e.nativeEvent as PointerEvent).pointerType === 'touch'
+    if (finger && e.delta > DRAG_PX) return
     onTap(e.point.x, e.point.z)
   }
 

@@ -36,8 +36,9 @@
   --font-body: "Atkinson Next", "Atkinson Next Fallback", ui-sans-serif, system-ui, sans-serif;
   --font-display: "Anybody", "Anybody Fallback", ui-sans-serif, system-ui, sans-serif;
 
-  --step--1: 11px;
-  --step-0: 13px;
+  /* The smallest text on the page, then supporting sentences. */
+  --step--1: 13px;
+  --step-0: 15px;
   --step-1: clamp(17px, 1.7vw, 21px);
   --step-2: clamp(21px, 2.2vw, 28px);
   --step-3: clamp(28px, 3.6vw, 44px);
@@ -55,7 +56,7 @@
      number: numbers get --gutter, sentences get --gap-prose. */
   --gutter: 12px;
   --gap-prose: clamp(40px, 5vw, 100px);
-  --pad-section: clamp(76px, 9vw, 132px);
+  --pad-section: clamp(56px, 6vw, 88px);
   --pad-panel: 16px;
   --container: min(1180px, 100% - 48px);
 
@@ -73,6 +74,9 @@
 
   /* Texture. One, at 2%, panel interiors only, never on prose. */
   --texture: rgba(255, 255, 255, 0.02);
+
+  /* The mark in the header: the same drawing as public/favicon.svg. */
+  --brand-mark: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Cpath%20d%3D%22M%2012%2032%20H%2039%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%224%22%2F%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2232%22%20r%3D%228%22%20fill%3D%22%23000%22%2F%3E%3Ccircle%20cx%3D%2252%22%20cy%3D%2232%22%20r%3D%228%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%224%22%2F%3E%3C%2Fsvg%3E");
 
   --z-canvas: 0;
   --z-panel: 10;
@@ -96,6 +100,12 @@
   background: var(--ground);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
+}
+
+@media (max-width: 768px) {
+  :root {
+    --container: min(1180px, 100% - 32px);
+  }
 }
 
 /* Scene motion and replay are content, so they are exempt from the 180ms rule

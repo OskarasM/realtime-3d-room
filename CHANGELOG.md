@@ -16,7 +16,11 @@ reached `main`.
   on. Phones get touch instructions, and a share button in place of the second
   window.
 - Names over people's heads.
-- A block saying who built this.
+- A block saying who built this, and one sentence in the footer about each of the
+  two sibling projects.
+- A Menu button for the section links on tablets and phones.
+- `npm run share-image`, which draws the share image from the room itself, against
+  the stand-in below.
 - `tests/room.spec.ts`, which puts several windows in one room against a stand-in
   for Supabase.
 
@@ -31,7 +35,9 @@ reached `main`.
   shortcuts such as Ctrl+D.
 - On a phone, a swipe over the room could not scroll the page, and on a desktop
   the scroll wheel zoomed the camera instead.
-- Dragging to look around also sent you walking to where the drag began.
+- Walking and looking around shared the left mouse button, so a click that moved a
+  little turned the view instead. Left click now walks and the right button looks
+  around. A finger still taps to walk and swipes to look.
 - The sides of the room were cut off on narrow screens.
 - Links in the text were drawn with a permanent focus outline.
 - The browser tests read `.env`, so a contributor who had filled it in ran them
@@ -42,7 +48,10 @@ reached `main`.
 - Headline, labels and section copy rewritten in everyday words, with the
   technical term second. Detail is folded, and the page is shorter.
 - The whole first screen fits a small laptop. The title and its sentence share one
-  left edge, and the three steps are the same width with their controls in line.
+  left edge, the room stands clear of the line under it, and the three steps are the
+  same width with their controls in line.
+- The header, footer, author block, buttons and code blocks are the same as on the
+  sibling sites.
 - Nothing on the page is set smaller than 13px.
 - Losing the connection no longer covers the room. You can keep walking.
 - The 3D renderer loads after the page has painted instead of before it. See

@@ -33,7 +33,7 @@ talking over it suggests it needs explaining.
 
 ## 2. What it is (0:12 to 0:35)
 
-**Shot.** Keep both windows. Drag to orbit the camera slowly in the left window
+**Shot.** Keep both windows. Drag with the right mouse button to orbit the camera slowly in the left window
 while you talk.
 
 > This is a shared 3D room. React Three Fiber draws it, Supabase Realtime carries
