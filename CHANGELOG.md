@@ -41,6 +41,8 @@ reached `main`.
 
 - Headline, labels and section copy rewritten in everyday words, with the
   technical term second. Detail is folded, and the page is shorter.
+- The whole first screen fits a small laptop. The title and its sentence share one
+  left edge, and the three steps are the same width with their controls in line.
 - Nothing on the page is set smaller than 13px.
 - Losing the connection no longer covers the room. You can keep walking.
 - The 3D renderer loads after the page has painted instead of before it. See

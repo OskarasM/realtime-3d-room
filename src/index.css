@@ -130,7 +130,7 @@ h3 {
 
 .stage {
   height: 100dvh;
-  min-height: 700px;
+  min-height: 620px;
   display: grid;
   grid-template-rows: auto auto minmax(280px, 1fr) auto;
   border-bottom: 1px solid var(--line);
@@ -443,11 +443,11 @@ h3 {
    The title and the three steps
    -------------------------------------------------------------------------- */
 
+/* One left edge, title then sentence. Side by side, the sentence stood taller
+   than a title that fits on one line and the two never lined up. */
 .hero {
   display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(280px, 0.65fr);
-  align-items: end;
-  gap: 60px;
+  gap: 12px;
   padding-block: 24px 26px;
 }
 
@@ -470,15 +470,18 @@ h3 {
 
 .try-it {
   display: grid;
-  /* The middle step holds two buttons side by side. */
-  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.35fr) minmax(0, 0.95fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  row-gap: 8px;
 }
 
+/* Heading, sentence and control share rows across the three steps, so they line
+   up however long each sentence is. */
 .step {
   display: grid;
+  grid-row: span 3;
+  grid-template-rows: subgrid;
   grid-template-columns: 28px minmax(0, 1fr);
-  align-content: start;
-  gap: 6px var(--gutter);
+  column-gap: var(--gutter);
   padding: 18px 24px 20px;
   border-left: 1px solid var(--line);
 }
@@ -516,7 +519,7 @@ h3 {
 
 .step p,
 .step-actions {
-  grid-column: 2;
+  grid-column: 1 / -1;
 }
 
 .step p {
@@ -528,16 +531,33 @@ h3 {
 .step-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--gutter);
-  padding-top: 6px;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+/* As tall as the buttons beside it. */
+.step-keys {
+  min-height: 52px;
+  align-items: center;
+  gap: 6px;
+}
+
+.step-keys .key {
+  min-width: 34px;
+  height: 34px;
+}
+
+.step-keys .key:last-of-type {
+  margin-right: 6px;
 }
 
 .step-actions:empty {
   display: none;
 }
 
+/* Narrow enough for step two to hold both of its buttons on one line. */
 .step .button {
-  padding-inline: 16px;
+  padding-inline: 12px;
 }
 
 /* Square, hairline, mono. A key cap with a corner radius would be the only
@@ -561,11 +581,12 @@ h3 {
    room does. */
 @media (max-height: 800px) and (min-width: 769px) {
   .hero {
+    gap: 6px;
     padding-block: 14px 16px;
   }
 
   .hero h1 {
-    font-size: 32px;
+    font-size: 40px;
   }
 
   .step {
@@ -1365,7 +1386,6 @@ h3 {
     gap: 14px;
   }
 
-  .hero,
   .author,
   .band .section-heading {
     grid-template-columns: minmax(0, 1fr);
@@ -1390,7 +1410,7 @@ h3 {
   }
 
   .stage-canvas {
-    height: 44vh;
+    height: 39vh;
     min-height: 320px;
   }
 
@@ -1400,6 +1420,9 @@ h3 {
 
   .step,
   .step:first-child {
+    grid-template-rows: none;
+    grid-row: auto;
+    row-gap: 8px;
     padding: 16px 0;
     border-left: 0;
     border-bottom: 1px solid var(--line);
@@ -1430,7 +1453,7 @@ h3 {
   }
 
   .hero {
-    padding-block: 18px;
+    padding-block: 16px;
   }
 
   .hero p {
@@ -1478,6 +1501,12 @@ h3 {
   .notice .button {
     min-height: 44px;
     margin-top: 0;
+    padding-inline: 14px;
+    white-space: nowrap;
+  }
+
+  .notice h2 {
+    font-size: 17px;
   }
 
   .notice h2 ~ p,
